@@ -53,8 +53,8 @@ platform. STRICT RULES (violations are defects):
    auto-delete after 90 days) enforced SERVER-SIDE (exact values: 01-rules LIMITS).
 7. Architecture: single Modular Monolith app with modules auth, users, catalogs,
    parts, suppliers, bookmarks, support, admin — each
-   with routes + service + repository (plus supporting modules extract and
-   search, no public routes). Cross-module calls only through public
+   with service + repository (HTTP routes are thin Route Handlers in app/api;
+   plus supporting modules extract and search, no public routes). Cross-module calls only through public
    service functions listed in the glossary. Frontend never touches the DB
    directly. Admin area is /admin with its own sign-in and session namespace.
 8. Build one step at a time from specs/build-steps in order. Never jump steps.
@@ -66,6 +66,10 @@ platform. STRICT RULES (violations are defects):
     visible in an image (no page size 10, no sort affordance on the type
     column, no invented counts, light theme default, RTL root on every page).
     The admin pages have no captures: compose them from the rules.
+11. Next.js App Router only: all HTTP entry points are Route Handlers under
+    app/api (Node runtime; stream large uploads); NEVER use Server Actions.
+    Heavy work (extraction/OCR) runs in the standalone worker in workers/,
+    never inside a request handler. No pages/ router.
 Do not start coding yet. First: restate the module map, all routes and the
 404 page, and the full entity model from the specs, then wait for my first step prompt.
 ```

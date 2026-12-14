@@ -2,7 +2,7 @@
 
 ## الوحدات الثماني
 
-تطبيق خلفي واحد (Modular Monolith) بهذه الوحدات، كل وحدة: `routes + service + repository`:
+تطبيق خلفي واحد (Modular Monolith) بهذه الوحدات، كل وحدة: `service + repository` وشرائحها، والمسارات الرقيقة في `app/api/`:
 
 | الوحدة | مسؤوليتها الوحيدة |
 |---|---|
