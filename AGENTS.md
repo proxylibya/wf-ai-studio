@@ -9,7 +9,7 @@
 - المنتج: «وفر» — منصة ويب عربية بالكامل (RTL) ليبية، تحوّل كتالوجات قطع غيار السيارات (Excel/PDF/Word) من الموردين إلى كتالوج موحّد قابل للبحث.
 - ليس: متجرًا ولا دفعًا ولا عرض أسعار تفاعليًا ولا شاتًا بين المستخدمين ولا تطبيق جوال ولا PWA.
 - الحالة: المواصفات مكتملة (83 ملفًا = 22 مواصفة Markdown + 60 لقطة PNG + manifest)، **لا كود بعد**. البناء المباشر خطوة بخطوة S00 (جاهزية) ثم S01 → S07.
-- المنصة المعتمدة: **OpenCode Desktop AI محليًا** (D-013). **OCR محلي متاح** لكل صفحة بلا طبقة نص مقبولة.
+- المنصة المعتمدة: **Google AI Studio** للبناء (D-013)، والتشغيل والاختبار محليًا على جهاز المالك. **OCR محلي متاح** لكل صفحة بلا طبقة نص مقبولة.
 
 ## 1) أولوية المصادر عند التعارض
 
@@ -70,7 +70,7 @@ R10 **عقود API مشتركة:** كل طلب/استجابة عقد `Zod` مش�
 
 ## 4) المعمارية (ثابتة)
 
-- الإطار: **Nuxt 4 + Vue 3 + TypeScript** تطبيقًا واحدًا كاملًا (D-017 يستبدل D-008).
+- الإطار: **Next.js (App Router) + React + TypeScript** تطبيقًا واحدًا كاملًا (D-017؛ وD-008 مرجعه التاريخي).
 - أهداف السعة (D-016): 50–100 مستخدم متزامن، 50–100 رفع متزامن، 500–1000 زيارة؛ المعالجة بطابور وعمال 2–4، وp95 للمعالجة لا للانتظار في الطابور.
 - **Modular Monolith** تطبيق واحد (D-001): الواجهة + الخلفية + منطقة `/admin` في مستودع ونشر واحد.
 - كل وحدة: `routes + service + repository` داخل `modules/<name>/`.
@@ -78,7 +78,8 @@ R10 **عقود API مشتركة:** كل طلب/استجابة عقد `Zod` مش�
 - **API عام لكل وحدة:** `modules/<name>/index.ts` فقط هو ما يُستورد من خارجها. ممنوع استيراد ملفات داخلية أو repositories من وحدة أخرى.
 - الأنواع والثوابت المشتركة في `shared/` فقط؛ لا نسخ تعريفات.
 - قاعدة البيانات في `db/` (مخطط + هجرات + بذر). لا SQL في الواجهة.
-- اتجاه الاعتماد المسموح: `server/api → modules → shared/db`، والواجهة `app` تستورد `shared` فقط وتصل للخادم عبر HTTP. ممنوع `modules → app`، وممنوع دورات اعتماد بين الوحدات.
+- اتجاه الاعتماد المسموح: `app/api → modules → shared/db`، والواجهة `app` تستورد `shared` فقط وتصل للخادم عبر HTTP. ممنوع `modules → app`، وممنوع دورات اعتماد بين الوحدات.
+- في Next.js: مسارات الخادم Route Handlers فقط في `app/api/` بحزمة Node؛ ممنوع Server Actions. المعالجة الثقيلة (الاستخراج/OCR) في عامل مستقل `workers/` لا في مسار الطلب.
 
 ## 5) خريطة الهيكل
 
@@ -91,14 +92,12 @@ R10 **عقود API مشتركة:** كل طلب/استجابة عقد `Zod` مش�
    │  ├─ 08-decisions.md        ← سجل القرارات (إلحاقي)
    │  └─ build-steps/           ← S01…S07، بترتيبها
    ├─ design/screenshots/       ← 60 لقطة: دليل تكوين لا مقياس
-   ├─ app/                      ← واجهة Nuxt (يُنشأ عند البناء)
-   │  ├─ pages/                 ← العامة + التاجر + admin/
-   │  ├─ layouts/               ← AppShell / BareLayout / AdminShell
-   │  ├─ components/
-   │  ├─ composables/
-   │  └─ assets/
-   ├─ server/
-   │  └─ api/                   ← مسارات HTTP رقيقة فقط (تستورد modules)
+   ├─ app/                      ← واجهة Next.js (App Router، يُنشأ عند البناء)
+   │  ├─ admin/                ← منطقة الأدمن المستقلة دخولًا
+   │  └─ api/                  ← مسارات HTTP رقيقة فقط (Route Handlers تستورد modules)
+   ├─ components/              ← مكونات الواجهة (shadcn/ui)
+   ├─ hooks/                   ← hooks الواجهة
+   ├─ workers/                 ← عامل المعالجة (طابور F05)
    ├─ modules/
    │  ├─ auth/ users/ catalogs/ parts/ suppliers/
    │  ├─ bookmarks/ support/ admin/ extract/ search/
@@ -125,13 +124,13 @@ R10 **عقود API مشتركة:** كل طلب/استجابة عقد `Zod` مش�
 | تضخم | ESLint `max-lines` 300 / `max-lines-per-function` 40 / مكوّن 150 |
 | كود معلّق/دين | ESLint منع TODO/FIXME + مراجعة القبول |
 | تكرار | `jscpd` (نسخ/لصق) |
-| خرق الحدود | `dependency-cruiser` (app + server/api + modules + shared + db، والاستيراد بين الوحدات عبر API العام فقط) |
+| خرق الحدود | `dependency-cruiser` (app + app/api + modules + shared + db + workers، والاستيراد بين الوحدات عبر API العام فقط) |
 | ملفات ميتة | `knip` |
 | أنواع | TypeScript `strict` + `noUncheckedIndexedAccess` + `exactOptionalPropertyTypes` + `noImplicitOverride` + `noFallthroughCasesInSwitch` |
 | أنواع فضفاضة | ESLint `@typescript-eslint/no-explicit-any` + منع `as any` و`@ts-ignore` و`as unknown as T` و`!` بلا مبرر |
 | وعود وأخطاء صامتة | ESLint `no-floating-promises` + `no-misused-promises`؛ `catch (e: unknown)` وتضييق؛ ممنوع `catch {}` الفارغ؛ `switch` شامل على الاتحادات |
 | عقود وإعدادات | أنواع `z.infer` فقط في `shared/`؛ `process.env` عبر وحدة إعدادات واحدة مُتحقَّقة فقط |
-| تسريب وعرض | منع `console.log` في الإنتاج؛ منع `v-html` إلا بعد تنقية |
+| تسريب وعرض | منع `console.log` في الإنتاج؛ منع `dangerouslySetInnerHTML` إلا بعد تنقية |
 | اختبارات معطّلة | منع `.only` / `.skip` مدمجة |
 | دورات اعتماد | `dependency-cruiser` قاعدة `no-circular` |
 | سلوك | unit + integration + e2e |
