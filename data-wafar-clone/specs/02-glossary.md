@@ -31,7 +31,7 @@
 | `PriceRank` | ترتيب الأساسية: «نقدي» ثم «قطعة» ثم المبلغ الوحيد ثم الأول بترتيب القراءة |
 | `PART_FAMILIES` | `brakes` فرامل، `filters` فلاتر، `batteries` بطاريات، `cooling` تبريد، `engine` محرك، `suspension` تعليق |
 | `PAGE_SIZE_OPTIONS` | `20` \| `50` \| `100` (الافتراضي 20؛ التغيير يعيد للصفحة الأولى) |
-| `LIMITS` | `MAX_FILE_BYTES=100MB`, `MONTHLY_UPLOADS=50`, `ACTIVE_CATALOGS=300`, `ADMIN_MONTHLY_OVERRIDE=500`, `ADMIN_ACTIVE_OVERRIDE=1500`, `CART_MAX=99`, `RETENTION_DAYS=90`, `LOCK_MINUTES=15`, `LOCK_MAX_ATTEMPTS=5` |
+| `LIMITS` | `MAX_FILE_BYTES=104857600` (يُعرض «100MB»), `MONTHLY_UPLOADS=50`, `ACTIVE_CATALOGS=300`, `ADMIN_MONTHLY_OVERRIDE=500`, `ADMIN_ACTIVE_OVERRIDE=1500`, `CART_MAX=99`, `RETENTION_DAYS=90`, `LOCK_MINUTES=15`, `LOCK_MAX_ATTEMPTS=5` |
 | `OtpPurpose` | `signup` \| `password-reset` — غرض رمز OTP |
 | `SessionScope` | `merchant` أو `admin` — نطاق الجلسة يفصل منطقة الأدمن عن منطقة التاجر |
 | `LIBYAN_CITIES` | قائمة ثابتة قابلة للبحث بكل مدن ليبيا؛ عناصر البداية: طرابلس، بنغازي، مصراتة، البيضاء، سبها، الزاوية، زليتن، الخمس، ترهونة، غريان، بني وليد، سرت، درنة، طبرق، المرج، شحات، إمساعد، اجدابيا، جالو، الكفرة، مرزق، أوباري، الزنتان، نالوت، صبراتة، الجميل، العزيزية، القره بوللي، تاجوراء، مسلاتة، ودان، هون، سوكنة، براق، رقدالين (الزيادة عبر إضافة مسجّلة) |
