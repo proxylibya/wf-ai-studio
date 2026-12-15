@@ -1,0 +1,21 @@
+{
+  "threshold": 0,
+  "reporters": ["console"],
+  "ignore": [
+    "node_modules/**",
+    ".next/**",
+    "coverage/**",
+    "playwright-report/**",
+    "test-results/**",
+    "data-wafar-clone/**",
+    "tests/**",
+    "scripts/**",
+    "public/**",
+    "**/*.d.ts",
+    "**/*.d.mts"
+  ],
+  "path": ["."],
+  "format": ["typescript", "tsx", "javascript", "jsx"],
+  "minLines": 8,
+  "minTokens": 60
+}

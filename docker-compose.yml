@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: wafar-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: wafar
+      POSTGRES_PASSWORD: wafar
+      POSTGRES_DB: wafar
+    ports:
+      - '5432:5432'
+    volumes:
+      - wafar_pg_data:/var/lib/postgresql/data
+      - ./scripts/init-pg.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U wafar -d wafar']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:RELEASE.2025-02-28T09-55-16Z
+    container_name: wafar-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    volumes:
+      - wafar_minio_data:/data
+
+volumes:
+  wafar_pg_data:
+  wafar_minio_data:

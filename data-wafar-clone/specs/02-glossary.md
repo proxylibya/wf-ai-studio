@@ -37,6 +37,8 @@
 | `LIBYAN_CITIES` | قائمة ثابتة قابلة للبحث بكل مدن ليبيا؛ عناصر البداية: طرابلس، بنغازي، مصراتة، البيضاء، سبها، الزاوية، زليتن، الخمس، ترهونة، غريان، بني وليد، سرت، درنة، طبرق، المرج، شحات، إمساعد، اجدابيا، جالو، الكفرة، مرزق، أوباري، الزنتان، نالوت، صبراتة، الجميل، العزيزية، القره بوللي، تاجوراء، مسلاتة، ودان، هون، سوكنة، براق، رقدالين (الزيادة عبر إضافة مسجّلة) |
 | `TaskStatus` | `pending` \| `running` \| `succeeded` \| `failed` — حالة مهمة الطابور، لا تخلط بحالة الكتالوج |
 | `ApiError` | عقد الأخطاء الموحد: `{ code, message }` — رمز ثابت ورسالة عربية للمستخدم |
+| `ApiErrorCode` | رموز أخطاء الخادم الثابتة في `shared/errors.ts`: `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `ACCOUNT_LOCKED`, `ACCOUNT_BLOCKED`, `PASSWORD_CHANGE_REQUIRED`, `NOT_FOUND`, `DUPLICATE_PHONE`, `DUPLICATE_CATALOG`, `QUOTA_EXCEEDED`, `FILE_TOO_LARGE`, `UNSUPPORTED_FILE_TYPE`, `RATE_LIMITED`, `OTP_INVALID`, `OTP_EXPIRED`, `CART_FULL`, `CONFLICT`, `INTERNAL_ERROR` |
+| `ApiResponse` | غلاف استجابة الـ API المشترك في `shared/contracts/index.ts` (`{ ok: true, data }` أو `{ ok: false, error: ApiError }`) |
 
 ## الخدمات المسماة (الدوال العامة الوحيدة المسموح استدعاؤها بين الوحدات)
 
@@ -78,6 +80,8 @@
 | `countCatalogs` | catalogs | عدد الملفات للإحصاءات |
 | `countParts` / `getTotalSearches` | parts | عدد القطع ومجموع البحثات للإحصاءات |
 | `getAdminDashboardStats` | admin | تجميع أعداد لوحة القيادة من خدمات الوحدات |
+| `env` / `getEnv` | shared (`shared/env.ts`) | قراءة والتحقق من متغيرات البيئة عبر Zod مرة واحدة (نقطة `process.env` الوحيدة) |
+| `createApiError` | shared (`shared/errors.ts`) | منشئ كائن `ApiError` بالرمز والرسالة العربية |
 
 ## مكوّنات الواجهة
 
@@ -112,7 +116,7 @@
 | `pnpm` | مدير الحزم — D-023 |
 | `ESLint` | فحص الجودة وحدود الملفات/الدوال — `AGENTS.md §7` |
 | `Prettier` | تنسيق الكود — D-023 |
-| `logger` | سجل الخادم الموحد في `shared` (بديل `console.log`) — التنفيذ يُحسم في S01 |
+| `logger` | سجل الخادم الموحد في `shared/logger.ts` (JSON منظّم مع حجب الأسرار، بديل `console.log`) — حُسم في D-080 |
 | `Vitest` | اختبارات الوحدة والتكامل — D-023 |
 | `Playwright` | اختبارات e2e — D-023 |
 | `Tesseract` | محرك OCR محلي (المرحلة الأولى) — D-022 |
@@ -125,6 +129,10 @@
 | `jscpd` | كشف النسخ واللصق — `AGENTS.md §7` |
 | `dependency-cruiser` | حرس الحدود المعمارية ودورات الاعتماد — `AGENTS.md §7` |
 | `knip` | كشف الملفات والتصديرات الميتة — `AGENTS.md §7` |
+| `tsx` | مشغّل TypeScript لسكربتات الصيانة والاختبارات المحلية — D-081 |
+| `PROGRESS.md` | سجل تقدم الشرائح (S00–S07) في جذر مساحة العمل — D-081 |
+| `check-specs-r5` | حارس اتساق المواصفات (`scripts/check-specs-r5.mjs`) — R5 |
+| `check-r8` | فاحص جاهزية البيئة والخدمات (`scripts/check-r8.mjs`) — R8 |
 
 ## المسارات (Routes) — في `05-pages.md` الجدول الكامل
 

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "ignore": ["hooks/use-mobile.ts", "lib/utils.ts", "postcss.config.mjs"],
+  "entry": ["app/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"],
+  "project": [
+    "app/**/*.{ts,tsx}",
+    "hooks/**/*.{ts,tsx}",
+    "lib/**/*.{ts,tsx}",
+    "shared/**/*.ts",
+    "tests/**/*.{ts,tsx}"
+  ],
+  "ignoreDependencies": [
+    "tailwindcss",
+    "@tailwindcss/typography",
+    "tw-animate-css",
+    "firebase-tools",
+    "@google/genai",
+    "@hookform/resolvers",
+    "class-variance-authority",
+    "clsx",
+    "tailwind-merge",
+    "lucide-react",
+    "motion",
+    "tsx"
+  ]
+}
