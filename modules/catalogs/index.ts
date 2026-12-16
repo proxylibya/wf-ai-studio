@@ -1,0 +1,34 @@
+export { validateUploadFile, type CatalogFileType, type UploadValidationInput, type UploadValidationResult } from './domain/file-validator';
+export { computeFileHash } from './domain/hash';
+export {
+  computeQuotaSummary,
+  evaluateQuotaDecision,
+  formatFileSize,
+  formatTripoliDate,
+  resolveLibyaMonthRange,
+  type QuotaSummary,
+} from './domain/quota';
+export {
+  CatalogRepository,
+  type CatalogRecord,
+  type CreateCatalogInput,
+  type ProcessingTaskRecord,
+} from './repository/catalog-repository';
+export { createCatalogStorage, type CatalogStorage } from './repository/storage-repository';
+export {
+  checkQuota,
+  claimAndProcessPendingCatalogTask,
+  countCatalogs,
+  getUserQuotaSummary,
+  listMyCatalogs,
+  retryMyCatalog,
+  softDeleteMyCatalog,
+  uploadCatalog,
+  type CatalogActionResult,
+  type CatalogServiceDeps,
+  type DuplicateCatalogInfo,
+  type UploadCatalogInput,
+  type UploadCatalogResult,
+} from './service/catalog-service';
+
+export const CATALOGS_MODULE_READY = true;

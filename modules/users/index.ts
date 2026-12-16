@@ -1,16 +1,18 @@
-import { eq } from 'drizzle-orm';
-import { getDb } from '../../db/client';
-import { users } from '../../db/schema/index';
 import {
   createUser,
   countUsers,
+  getQuotaOverrides,
   getUserAccessById,
   getUserAccessByPhone,
 } from './service/user-service';
-import type { CreateUserInput, UserAccessRecord } from './repository/user-repository';
+import type {
+  CreateUserInput,
+  QuotaOverridesRecord,
+  UserAccessRecord,
+} from './repository/user-repository';
 
-export type { CreateUserInput, UserAccessRecord };
-export { createUser, countUsers, getUserAccessById, getUserAccessByPhone };
+export type { CreateUserInput, QuotaOverridesRecord, UserAccessRecord };
+export { createUser, countUsers, getQuotaOverrides, getUserAccessById, getUserAccessByPhone };
 
 export async function ensureSeedAdminUser(
   phone: string,

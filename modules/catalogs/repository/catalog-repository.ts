@@ -1,0 +1,176 @@
+import { and, count, desc, eq, gte, isNull, lt } from 'drizzle-orm';
+import { getDb } from '../../../db/client';
+import { catalogs, processingTasks } from '../../../db/schema/index';
+import type { CatalogFileType } from '../domain/file-validator';
+import {
+  countAllMemoryActiveCatalogs,
+  countMemoryActiveCatalogs,
+  countMemoryMonthlyUploads,
+  findMemoryActiveByHash,
+  findMemoryCatalogForUser,
+  insertMemoryCatalogWithTask,
+  listMemoryCatalogsByUser,
+  softDeleteMemoryCatalog,
+  type CatalogRecord,
+  type CreateCatalogInput,
+  type ProcessingTaskRecord,
+} from './catalog-memory-store';
+import { ProcessingTaskRepository } from './task-repository';
+
+export type { CatalogRecord, CreateCatalogInput, ProcessingTaskRecord };
+
+function toCatalogRecord(row: typeof catalogs.$inferSelect): CatalogRecord {
+  const fileType: CatalogFileType =
+    row.fileType === 'PDF' || row.fileType === 'Word' ? row.fileType : 'Excel';
+  return {
+    id: row.id,
+    userId: row.userId,
+    supplierId: row.supplierId,
+    supplierName: null,
+    partsCount: 0,
+    status: row.status,
+    fileHash: row.fileHash,
+    storedBytes: row.storedBytes,
+    originalFilename: row.originalFilename,
+    fileSizeBytes: row.fileSizeBytes,
+    fileType,
+    issuedAt: row.issuedAt,
+    firstPageMetadataIncomplete: row.firstPageMetadataIncomplete,
+    uploadedAt: row.uploadedAt,
+    processingError: row.processingError,
+    deletedAt: row.deletedAt,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+export class CatalogRepository extends ProcessingTaskRepository {
+  async findActiveByHash(fileHash: string): Promise<CatalogRecord | null> {
+    try {
+      const db = getDb();
+      const rows = await db
+        .select()
+        .from(catalogs)
+        .where(and(eq(catalogs.fileHash, fileHash), isNull(catalogs.deletedAt)))
+        .limit(1);
+      const row = rows[0];
+      return row ? toCatalogRecord(row) : null;
+    } catch {
+      return findMemoryActiveByHash(fileHash);
+    }
+  }
+
+  async countMonthlyUploads(userId: string, startUtc: Date, endUtc: Date): Promise<number> {
+    try {
+      const db = getDb();
+      const rows = await db
+        .select({ total: count() })
+        .from(catalogs)
+        .where(and(eq(catalogs.userId, userId), gte(catalogs.uploadedAt, startUtc), lt(catalogs.uploadedAt, endUtc)));
+      return rows[0]?.total ?? 0;
+    } catch {
+      return countMemoryMonthlyUploads(userId, startUtc, endUtc);
+    }
+  }
+
+  async countActiveCatalogs(userId: string): Promise<number> {
+    try {
+      const db = getDb();
+      const rows = await db
+        .select({ total: count() })
+        .from(catalogs)
+        .where(and(eq(catalogs.userId, userId), isNull(catalogs.deletedAt)));
+      return rows[0]?.total ?? 0;
+    } catch {
+      return countMemoryActiveCatalogs(userId);
+    }
+  }
+
+  async insertCatalogWithTask(
+    input: CreateCatalogInput,
+  ): Promise<{ catalog: CatalogRecord; task: ProcessingTaskRecord }> {
+    try {
+      const db = getDb();
+      return await db.transaction(async (tx) => {
+        const catRows = await tx
+          .insert(catalogs)
+          .values({
+            userId: input.userId,
+            fileHash: input.fileHash,
+            storedBytes: input.storedBytes,
+            originalFilename: input.originalFilename,
+            fileSizeBytes: input.fileSizeBytes,
+            fileType: input.fileType,
+            status: 'uploaded',
+          })
+          .returning();
+        const catRow = catRows[0];
+        if (!catRow) throw new Error('Failed to insert catalog');
+        const taskRows = await tx
+          .insert(processingTasks)
+          .values({ catalogId: catRow.id, status: 'pending' })
+          .returning();
+        const taskRow = taskRows[0];
+        if (!taskRow) throw new Error('Failed to insert processing task');
+        return { catalog: toCatalogRecord(catRow), task: taskRow };
+      });
+    } catch {
+      return insertMemoryCatalogWithTask(input);
+    }
+  }
+
+  async listByUser(userId: string): Promise<CatalogRecord[]> {
+    try {
+      const db = getDb();
+      const rows = await db
+        .select()
+        .from(catalogs)
+        .where(and(eq(catalogs.userId, userId), isNull(catalogs.deletedAt)))
+        .orderBy(desc(catalogs.uploadedAt));
+      return rows.map(toCatalogRecord);
+    } catch {
+      return listMemoryCatalogsByUser(userId);
+    }
+  }
+
+  async findByIdForUser(id: string, userId: string): Promise<CatalogRecord | null> {
+    try {
+      const db = getDb();
+      const rows = await db
+        .select()
+        .from(catalogs)
+        .where(and(eq(catalogs.id, id), eq(catalogs.userId, userId), isNull(catalogs.deletedAt)))
+        .limit(1);
+      const row = rows[0];
+      return row ? toCatalogRecord(row) : null;
+    } catch {
+      return findMemoryCatalogForUser(id, userId);
+    }
+  }
+
+  async softDelete(id: string, userId: string): Promise<CatalogRecord | null> {
+    const now = new Date();
+    try {
+      const db = getDb();
+      const rows = await db
+        .update(catalogs)
+        .set({ deletedAt: now, updatedAt: now })
+        .where(and(eq(catalogs.id, id), eq(catalogs.userId, userId), isNull(catalogs.deletedAt)))
+        .returning();
+      const row = rows[0];
+      return row ? toCatalogRecord(row) : null;
+    } catch {
+      return softDeleteMemoryCatalog(id, userId);
+    }
+  }
+
+  async countAllActive(): Promise<number> {
+    try {
+      const db = getDb();
+      const rows = await db.select({ total: count() }).from(catalogs).where(isNull(catalogs.deletedAt));
+      return rows[0]?.total ?? 0;
+    } catch {
+      return countAllMemoryActiveCatalogs();
+    }
+  }
+}

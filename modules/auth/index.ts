@@ -19,7 +19,9 @@ export {
 } from './service/session-service';
 export { signUpMerchant } from './service/sign-up-service';
 export { signInWithScope } from './service/sign-in-service';
+export { ensureSeedAdminAccount } from './service/seed-admin-service';
 export { forgotPasswordFlow, forgotPasswordFlow as handleForgotPassword } from './service/forgot-password-service';
+export { requireMerchantSession, type MerchantGuardResult } from './service/session-guard';
 
 export async function getSessionFromCookieHeader(cookieHeader: string | null, scope: SessionScope) {
   const token = extractCookieValue(cookieHeader, SESSION_COOKIE_NAMES[scope]);

@@ -82,6 +82,17 @@
 | `getAdminDashboardStats` | admin | تجميع أعداد لوحة القيادة من خدمات الوحدات |
 | `env` / `getEnv` | shared (`shared/env.ts`) | قراءة والتحقق من متغيرات البيئة عبر Zod مرة واحدة (نقطة `process.env` الوحيدة) |
 | `createApiError` | shared (`shared/errors.ts`) | منشئ كائن `ApiError` بالرمز والرسالة العربية |
+| `formatFileSize` | shared (`shared/format.ts`) | تنسيق أحجام الملفات بالوحدات اللاتينية (`B`/`KB`/`MB`) للخادم والواجهة |
+| `requireMerchantSession` | auth | حارس جلسة التاجر الواحد للتحقق من الجلسة والحالة النشطة (R6) |
+| `validateUploadFile` | catalogs | مدقق خادمي موحّد لنوع وحجم وبصمة بايتات الملف المرفوع (R6) |
+| `uploadCatalog` | catalogs | تنفيذ دورة F04: الحصص، الهاش والتكرار، التخزين، السجل، ومهمة الطابور |
+| `listMyCatalogs` | catalogs | جلب قائمة ملفات التاجر النشطة وحالاتها وإجمالي القطع لصفحة ملفاتي |
+| `softDeleteMyCatalog` | catalogs | حذف منطقي لملف المالك (`deletedAt`) وتحرير مكان الحصة النشطة |
+| `retryMyCatalog` | catalogs | جدولة مهمة معالجة جديدة لملف `failed` فوق `storedBytes` بلا إعادة رفع |
+| `getUserQuotaSummary` | catalogs | حساب المستخدم والمتبقي من الحصة الشهرية وحصة الملفات النشطة |
+| `claimAndProcessPendingCatalogTask` | catalogs | سحب مهمة `pending` ومعالجتها مؤقتًا (`uploaded` ثم `processing`) وفق D-059 |
+| `createCatalogStorage` | catalogs | عميل تخزين S3/MinIO (AWS SigV4) عبر إعدادات البيئة |
+| `catalogWorker` | catalogs (`workers/catalog-worker.ts`) | عامل الطابور الخلفي بآلية poll (2–4 عمال) لتشغيل مهام `ProcessingTask` |
 
 ## مكوّنات الواجهة
 
@@ -97,6 +108,9 @@
 | `PriceCell` | خلية السعر بصيغة `01-rules.md` (3 خانات عشرية، بلا فاصل آلاف، «بدون سعر» إن غاب) |
 | `CartButton` | عمود أخير: زر + للإضافة، وأيقونة حذف إن كانت القطعة في السلة |
 | `StatCard` / `DestinationCard` / `FamilyCard` | بطاقات الرئيسية فقط (الاستثناء الوحيد لقاعدة الجداول) |
+| `QuotaSummaryCard` | بطاقة عرض الحصص المتبقية والمستخدمة (الشهرية والنشطة) في صفحة الرفع |
+| `UploadDropzone` | منطقة سحب واختيار ملف كتالوج واحد مع عرض الأخطاء والتكرار |
+| `MyFilesTable` | جدول ملفات التاجر وحالاتها الأربع وإجراءاتها في `/my-files` |
 
 ## المكتبات والأدوات المعتمدة
 

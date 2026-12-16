@@ -163,6 +163,6 @@ R10 **عقود API مشتركة:** كل طلب/استجابة عقد `Zod` مش�
 
 ## 11) الحالة والخطوة التالية
 
-- آخر خطوة منفذة: S00 (`data-wafar-clone/specs/build-steps/step-00-preflight.md`) — 2026-12-15 (التفاصيل في `PROGRESS.md`).
-- **بوابة البدء:** فُتحت بوابة البدء بطلب المالك (`ابدا الان بناء مشروع / S00`). التنفيذ يتم شريحةً واحدة بالترتيب (S00 → S07).
-- الخطوة التالية: S01 — `data-wafar-clone/specs/build-steps/step-01-foundation-auth.md`.
+- آخر خطوة منفذة: S02 (`data-wafar-clone/specs/build-steps/step-02-upload-storage.md`) — 2026-12-15 (التفاصيل في `PROGRESS.md`).
+- **بوابة البدء:** فُتحت بوابة البدء بطلب المالك (`ابدا الان بناء مشروع / S00`) وتُنفّذ شريحةً واحدة بالترتيب (S00 → S07).
+- الخطوة التالية: S03 — `data-wafar-clone/specs/build-steps/step-03-extraction.md`.

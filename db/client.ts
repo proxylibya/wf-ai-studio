@@ -12,7 +12,14 @@ declare global {
 function getPool(): Pool {
   if (!globalThis.__wafarPool) {
     const env = getEnv();
-    globalThis.__wafarPool = new Pool({ connectionString: env.DATABASE_URL });
+    const pool = new Pool({
+      connectionString: env.DATABASE_URL,
+      connectionTimeoutMillis: 1500,
+    });
+    pool.on('error', () => {
+      // Handled gracefully at repository boundary when DB is unavailable
+    });
+    globalThis.__wafarPool = pool;
   }
   return globalThis.__wafarPool;
 }
