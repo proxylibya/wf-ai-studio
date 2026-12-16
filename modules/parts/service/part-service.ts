@@ -1,7 +1,7 @@
 import { assignFamily } from '../domain/family';
 import { splitCarModelFromName } from '../domain/car-model';
 import { normalizePrice, type PriceCandidateInput } from '../domain/price';
-import { PartRepository, type NewPartInsert } from '../repository/part-repository';
+import { PartRepository, type CartPartSummary, type NewPartInsert } from '../repository/part-repository';
 
 export interface ExtractedPartRowInput {
   pageNumber: number;
@@ -52,4 +52,11 @@ export async function countPartsByCatalogs(
 
 export async function countParts(repo: PartRepository = new PartRepository()): Promise<number> {
   return repo.countAllActive();
+}
+
+export async function getPartsByIds(
+  partIds: string[],
+  repo: PartRepository = new PartRepository(),
+): Promise<CartPartSummary[]> {
+  return repo.findActiveSummariesByIds(partIds);
 }

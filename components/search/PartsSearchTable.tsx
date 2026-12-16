@@ -2,16 +2,10 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, ChevronUp, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, ChevronUp, SlidersHorizontal, X } from 'lucide-react';
 import { applySearchPatch, type SearchQueryPatch } from '../../lib/parts-client';
-import { PAGE_SIZE_OPTIONS } from '../../shared/constants';
-import type {
-  GuestPartRowDto,
-  MerchantPartRowDto,
-  PartSearchQuery,
-  PartSortKey,
-  PartsSearchResponse,
-} from '../../shared/contracts/index';
+import { PAGE_SIZE_OPTIONS, PART_FAMILIES, type PartFamilyKey } from '../../shared/constants';
+import type { GuestPartRowDto, MerchantPartRowDto, PartSearchQuery, PartSortKey, PartsSearchResponse } from '../../shared/contracts/index';
 import { CartButton } from '../parts/CartButton';
 import { PriceCell } from '../parts/PriceCell';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
@@ -21,9 +15,15 @@ type PartRow = GuestPartRowDto | MerchantPartRowDto;
 
 export interface PartsSearchTableProps {
   query: PartSearchQuery;
+  searchInput: string;
+  onSearchInputChange: (value: string) => void;
   data: PartsSearchResponse | null;
   loading: boolean;
   refetching: boolean;
+  bookmarkedIds: Set<string>;
+  busyPartId: string | null;
+  cartErrorMsg: string | null;
+  onToggleCart: (partId: string, currentlyBookmarked: boolean) => void;
   onApplyQuery: (updater: (prev: PartSearchQuery) => PartSearchQuery) => void;
 }
 
@@ -31,7 +31,12 @@ function isMerchantRow(row: PartRow): row is MerchantPartRowDto {
   return 'pricePrimary' in row;
 }
 
-function buildColumns(viewer: 'guest' | 'merchant', onCartClick: (name: string) => void): DataTableColumn<PartRow>[] {
+function buildColumns(
+  viewer: 'guest' | 'merchant',
+  bookmarkedIds: Set<string>,
+  busyPartId: string | null,
+  onToggleCart: (partId: string, currentlyBookmarked: boolean) => void,
+): DataTableColumn<PartRow>[] {
   const cols: DataTableColumn<PartRow>[] = [
     { key: 'itemNumber', label: 'رقم الصنف', render: (r) => <span className="font-mono-digits font-medium" dir="ltr">{r.itemNumber || '—'}</span> },
     { key: 'itemName', label: 'اسم الصنف', render: (r) => <span className="font-medium text-slate-900 dark:text-slate-100">{r.itemName}</span> },
@@ -48,7 +53,7 @@ function buildColumns(viewer: 'guest' | 'merchant', onCartClick: (name: string) 
   }
   cols.push(
     { key: 'supplierName', label: 'اسم شركة الموردة', render: (r) => <span className="text-slate-700 dark:text-slate-300">{r.supplierName}</span> },
-    { key: 'cart', label: '', sortable: false, align: 'center', render: (r) => <CartButton viewer={viewer} partName={r.itemName} onSelect={() => onCartClick(r.itemName)} /> },
+    { key: 'cart', label: '', sortable: false, align: 'center', render: (r) => <CartButton viewer={viewer} partName={r.itemName} bookmarked={viewer === 'merchant' && bookmarkedIds.has(r.id)} busy={busyPartId === r.id} onSelect={() => onToggleCart(r.id, viewer === 'merchant' && bookmarkedIds.has(r.id))} /> },
   );
   return cols;
 }
@@ -78,8 +83,18 @@ function SearchEmptyState({ onReset }: { onReset: () => void }) {
   );
 }
 
-function resetQuery(prev: PartSearchQuery): PartSearchQuery {
-  return { q: prev.q, supplier: [], sort: 'createdAt', dir: 'desc', page: 1, pageSize: PAGE_SIZE_OPTIONS[0] };
+function ActiveFamilyBadge({ family, onClear }: { family: PartFamilyKey; onClear: () => void }) {
+  const label = PART_FAMILIES.find((item) => item.key === family)?.labelAr ?? family;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="inline-flex items-center gap-1.5 rounded-lg border border-orange-200 bg-orange-50 px-3 py-1 text-xs font-medium text-[#9c3000] dark:border-orange-900/60 dark:bg-[#2a211b] dark:text-[#FF8B00]">
+        <span>العائلة: {label}</span>
+        <button type="button" onClick={onClear} aria-label="إزالة فلتر العائلة" className="rounded p-0.5 hover:bg-orange-100 dark:hover:bg-[#3a2c22]">
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      </span>
+    </div>
+  );
 }
 
 function toggleSortQuery(prev: PartSearchQuery, key: string): PartSearchQuery {
@@ -88,17 +103,18 @@ function toggleSortQuery(prev: PartSearchQuery, key: string): PartSearchQuery {
   return { ...prev, sort: sortKey, dir: prev.sort === sortKey && prev.dir === 'desc' ? 'asc' : 'desc', page: 1 };
 }
 
-export function PartsSearchTable({ query, data, loading, refetching, onApplyQuery }: PartsSearchTableProps) {
+export function PartsSearchTable({ query, searchInput, onSearchInputChange, data, loading, refetching, bookmarkedIds, busyPartId, cartErrorMsg, onToggleCart, onApplyQuery }: PartsSearchTableProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [cartNote, setCartNote] = useState<string | null>(null);
   const viewer = data?.viewer ?? 'guest';
   const totalCount = data?.totalCount ?? 0;
   const patchQuery = (patch: SearchQueryPatch) => onApplyQuery((prev) => applySearchPatch(prev, patch));
-  const resetFilters = () => onApplyQuery(resetQuery);
+  const resetFilters = () => onApplyQuery((prev) => ({ q: prev.q, supplier: [], sort: 'createdAt', dir: 'desc', page: 1, pageSize: PAGE_SIZE_OPTIONS[0] }));
+  const resetAll = () => { onSearchInputChange(''); onApplyQuery(() => ({ q: '', supplier: [], sort: 'createdAt', dir: 'desc', page: 1, pageSize: PAGE_SIZE_OPTIONS[0] })); };
   const aboveTable = (
     <>
+      {query.family ? <ActiveFamilyBadge family={query.family} onClear={() => patchQuery({ family: undefined })} /> : null}
       {filtersOpen && data ? <SearchFiltersPanel viewer={viewer} query={query} options={data.filters} totalCount={totalCount} onPatchQuery={patchQuery} onResetFilters={resetFilters} onClose={() => setFiltersOpen(false)} /> : null}
-      {cartNote ? <div role="status" className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-[#9c3000] dark:border-orange-900/60 dark:bg-[#2a211b] dark:text-[#FF8B00]">{cartNote}</div> : null}
+      {cartErrorMsg ? <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200">{cartErrorMsg}</div> : null}
     </>
   );
 
@@ -106,10 +122,10 @@ export function PartsSearchTable({ query, data, loading, refetching, onApplyQuer
     <DataTable
       rows={data?.items ?? []}
       rowKey={(row) => row.id}
-      columns={buildColumns(viewer, (name) => setCartNote(`القطعة «${name}» جاهزة للإضافة — تفعيل السلة في الخطوة القادمة`))}
+      columns={buildColumns(viewer, bookmarkedIds, busyPartId, onToggleCart)}
       loading={loading || refetching}
-      searchQuery={query.q}
-      onSearchChange={(q) => patchQuery({ q })}
+      searchQuery={searchInput}
+      onSearchChange={onSearchInputChange}
       searchPlaceholder="ابحث باسم الصنف أو رقمه أو الرقم الأصلي"
       sortKey={query.sort}
       sortDir={query.dir}
@@ -121,7 +137,7 @@ export function PartsSearchTable({ query, data, loading, refetching, onApplyQuer
       onPageSizeChange={(pageSize) => onApplyQuery((prev) => ({ ...prev, pageSize, page: 1 }))}
       toolbarExtra={<FilterToolbarControls open={filtersOpen} totalCount={totalCount} onToggle={() => setFiltersOpen((o) => !o)} />}
       aboveTable={aboveTable}
-      emptyState={<SearchEmptyState onReset={resetFilters} />}
+      emptyState={<SearchEmptyState onReset={resetAll} />}
     />
   );
 }

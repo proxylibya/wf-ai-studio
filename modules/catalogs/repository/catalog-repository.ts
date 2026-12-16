@@ -21,7 +21,7 @@ import { ProcessingTaskRepository } from './task-repository';
 
 export type { CatalogRecord, CreateCatalogInput, ProcessingTaskRecord };
 
-function toCatalogRecord(row: typeof catalogs.$inferSelect): CatalogRecord {
+export function toCatalogRecord(row: typeof catalogs.$inferSelect): CatalogRecord {
   const fileType: CatalogFileType =
     row.fileType === 'PDF' || row.fileType === 'Word' ? row.fileType : 'Excel';
   return {

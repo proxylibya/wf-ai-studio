@@ -17,7 +17,7 @@ interface ParsedCandidate {
   label: string | null;
 }
 
-function parseSingleAmount(rawValue: string): string | null {
+export function parseLibyanPriceAmount(rawValue: string): string | null {
   const cleaned = rawValue.replace(/\s+/g, ' ').trim();
   if (!cleaned || FOREIGN_CURRENCY_RE.test(cleaned)) return null;
   const withoutCurrency = cleaned.replace(/(?:د\.?\s*ل|دينار|\blyd\b)/gi, '').trim();
@@ -45,7 +45,7 @@ function cleanSecondaryLabel(label: string | null): string {
 export function normalizePrice(candidates: PriceCandidateInput[]): NormalizedPriceResult {
   const parsed: ParsedCandidate[] = [];
   for (const c of candidates) {
-    const amount = parseSingleAmount(c.rawValue);
+    const amount = parseLibyanPriceAmount(c.rawValue);
     if (!amount) continue;
     const label = c.label ? c.label.trim() : null;
     parsed.push({ amount, label });

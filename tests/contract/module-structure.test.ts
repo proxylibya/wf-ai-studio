@@ -21,8 +21,8 @@ describe('modular monolith 10-module structure', () => {
     expect(typeof computeFileHash).toBe('function');
     expect(PARTS_MODULE_READY).toBe(true);
     expect(SUPPLIERS_MODULE_READY).toBe(true);
-    expect(BOOKMARKS_MODULE_READY).toBe(false);
-    expect(SUPPORT_MODULE_READY).toBe(false);
+    expect(BOOKMARKS_MODULE_READY).toBe(true);
+    expect(SUPPORT_MODULE_READY).toBe(true);
     expect(EXTRACT_MODULE_READY).toBe(true);
     expect(SEARCH_MODULE_READY).toBe(true);
   });

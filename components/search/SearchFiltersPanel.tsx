@@ -1,6 +1,7 @@
 'use client';
 
 import type { SearchQueryPatch } from '../../lib/parts-client';
+import { PART_FAMILIES, type PartFamilyKey } from '../../shared/constants';
 import type { PartSearchQuery, SearchFilterOptionsDto } from '../../shared/contracts/index';
 import { SupplierMultiSelect } from './SupplierMultiSelect';
 
@@ -74,12 +75,12 @@ function FiltersHeader({ totalCount, onReset, onClose }: { totalCount: number; o
 
 export function SearchFiltersPanel(props: SearchFiltersPanelProps) {
   const { viewer, query, options, totalCount, onPatchQuery, onResetFilters, onClose } = props;
-  const gridCols = viewer === 'merchant' ? 'lg:grid-cols-5' : 'lg:grid-cols-4';
 
   return (
     <section aria-label="الفلاتر" className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#2a3038] dark:bg-[#1b1f24]">
       <FiltersHeader totalCount={totalCount} onReset={onResetFilters} onClose={onClose} />
-      <div className={`grid gap-3 sm:grid-cols-2 ${gridCols}`}>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <SelectField id="filter-family" label="العائلة" value={query.family ?? ''} placeholder="كل العائلات" options={PART_FAMILIES.map((f) => ({ value: f.key, label: f.labelAr }))} onChange={(val) => onPatchQuery({ family: (val || undefined) as PartFamilyKey | undefined })} />
         <SelectField id="filter-model" label="موديل السيارة" value={query.model ?? ''} placeholder="كل الموديلات" options={options.models.map((m) => ({ value: m, label: m }))} onChange={(val) => onPatchQuery({ model: val || undefined })} />
         <SelectField id="filter-type" label="النوع" value={query.type ?? ''} placeholder="كل الأنواع" options={options.types.map((t) => ({ value: t, label: t }))} onChange={(val) => onPatchQuery({ type: val || undefined })} />
         <div className="space-y-1.5">

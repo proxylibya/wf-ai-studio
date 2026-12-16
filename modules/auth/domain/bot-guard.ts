@@ -24,10 +24,15 @@ export function verifyFormBotGuard(input: BotGuardInput): ApiError | null {
 export class RateLimitRepository {
   private readonly buckets = new Map<string, number[]>();
 
-  async consume(key: string): Promise<ApiError | null> {
-    const now = Date.now();
-    const history = (this.buckets.get(key) ?? []).filter((ts) => now - ts < RATE_WINDOW_MS);
-    if (history.length >= RATE_MAX_ATTEMPTS) {
+  constructor(
+    private readonly windowMs: number = RATE_WINDOW_MS,
+    private readonly maxAttempts: number = RATE_MAX_ATTEMPTS,
+  ) {}
+
+  async consume(key: string, nowMs: number = Date.now()): Promise<ApiError | null> {
+    const now = nowMs;
+    const history = (this.buckets.get(key) ?? []).filter((ts) => now - ts < this.windowMs);
+    if (history.length >= this.maxAttempts) {
       return createApiError('RATE_LIMITED', 'تم تجاوز حد المحاولات، حاول لاحقا');
     }
     history.push(now);

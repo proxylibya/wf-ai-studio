@@ -71,4 +71,6 @@ void test('matchesArabicTokensInMemory supports Arabic stems and partial part nu
   assert.equal(matchesArabicTokensInMemory(text, 'طرمبة'), true);
   assert.equal(matchesArabicTokensInMemory(text, '565002'), true);
   assert.equal(matchesArabicTokensInMemory(text, 'بطارية'), false);
+  assert.equal(matchesArabicTokensInMemory('بطاريات 70 امبير', 'بطارية'), true);
+  assert.equal(matchesArabicTokensInMemory('بطارية 70 امبير', 'بطاريات'), true);
 });

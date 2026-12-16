@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { USER_ROLES } from '../constants';
 
-const AuthUserSummarySchema = z.object({
+export const AuthUserSummarySchema = z.object({
   id: z.string(),
   fullName: z.string(),
   phone: z.string(),

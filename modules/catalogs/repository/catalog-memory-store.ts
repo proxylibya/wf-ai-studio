@@ -48,6 +48,10 @@ declare global {
 const memoryCatalogs = (globalThis.__wafarCatalogs ??= new Map<string, CatalogRecord>());
 const memoryTasks = (globalThis.__wafarProcessingTasks ??= new Map<string, ProcessingTaskRecord>());
 
+export function getMemoryCatalogsMap(): Map<string, CatalogRecord> {
+  return memoryCatalogs;
+}
+
 export function findMemoryActiveByHash(fileHash: string): CatalogRecord | null {
   for (const row of memoryCatalogs.values()) {
     if (row.fileHash === fileHash && row.deletedAt === null) return row;

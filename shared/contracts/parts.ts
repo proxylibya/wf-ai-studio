@@ -45,7 +45,7 @@ export const PartSearchQuerySchema = z.object({
 });
 export type PartSearchQuery = z.infer<typeof PartSearchQuerySchema>;
 
-const BasePartRowSchema = z.object({
+export const BasePartRowSchema = z.object({
   id: z.string().uuid(),
   catalogId: z.string().uuid(),
   supplierId: z.string().uuid(),

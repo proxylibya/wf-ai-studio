@@ -27,9 +27,9 @@ function buildSearchConditions(query: PartSearchQuery): SQL[] {
   return conditions;
 }
 
-function buildOrderBy(query: PartSearchQuery) {
-  const dirFn = query.dir === 'asc' ? asc : desc;
-  switch (query.sort) {
+export function buildPartSortOrder(sort: string, dir: 'asc' | 'desc') {
+  const dirFn = dir === 'asc' ? asc : desc;
+  switch (sort) {
     case 'itemNumber':
       return [dirFn(parts.itemNumber), desc(parts.createdAt)];
     case 'itemName':
@@ -43,8 +43,13 @@ function buildOrderBy(query: PartSearchQuery) {
     case 'supplierName':
       return [dirFn(suppliers.name), desc(parts.createdAt)];
     case 'createdAt':
+    default:
       return [dirFn(parts.createdAt), asc(parts.rowNumber)];
   }
+}
+
+function buildOrderBy(query: PartSearchQuery) {
+  return buildPartSortOrder(query.sort, query.dir);
 }
 
 async function queryPostgresParts(query: PartSearchQuery): Promise<{

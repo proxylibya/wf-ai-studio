@@ -98,11 +98,12 @@ export function serializeSearchQuery(query: PartSearchQuery): URLSearchParams {
   return sp;
 }
 
-async function fetchContractJson<T extends z.ZodTypeAny>(
+export async function fetchContractJson<T extends z.ZodTypeAny>(
   url: string,
   schema: T,
+  init?: RequestInit,
 ): Promise<ApiResponse<z.infer<T>>> {
-  const res = await fetch(url, { cache: 'no-store' });
+  const res = await fetch(url, { cache: 'no-store', ...init });
   const raw: unknown = await res.json();
   const parsed = createApiResponseSchema(schema).safeParse(raw);
   if (parsed.success) return parsed.data as ApiResponse<z.infer<T>>;

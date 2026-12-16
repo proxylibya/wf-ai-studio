@@ -10,6 +10,7 @@ export function formatCatalogDate(iso: string): string {
     day: '2-digit',
   }).format(date);
 }
+export { formatCatalogDate as formatTripoliDate };
 
 export function filterAndSortCatalogRows<
   T extends { originalFilename: string; supplierName: string | null },

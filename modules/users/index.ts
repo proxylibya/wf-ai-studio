@@ -1,18 +1,50 @@
 import {
-  createUser,
+  adminGetUserById,
+  adminListUsers,
+  adminUpdateUser,
   countUsers,
+  createUser,
   getQuotaOverrides,
   getUserAccessById,
   getUserAccessByPhone,
+  getUserNamesAndPhones,
+  setQuotaOverride,
+  setUserStatus,
+  softDeleteUser,
+  updateUserProfile,
 } from './service/user-service';
 import type {
+  AdminUserRecord,
+  AdminUserUpdatePatch,
   CreateUserInput,
   QuotaOverridesRecord,
+  UpdateUserProfileInput,
   UserAccessRecord,
 } from './repository/user-repository';
 
-export type { CreateUserInput, QuotaOverridesRecord, UserAccessRecord };
-export { createUser, countUsers, getQuotaOverrides, getUserAccessById, getUserAccessByPhone };
+export type {
+  AdminUserRecord,
+  AdminUserUpdatePatch,
+  CreateUserInput,
+  QuotaOverridesRecord,
+  UpdateUserProfileInput,
+  UserAccessRecord,
+};
+export {
+  adminGetUserById,
+  adminListUsers,
+  adminUpdateUser,
+  countUsers,
+  createUser,
+  getQuotaOverrides,
+  getUserAccessById,
+  getUserAccessByPhone,
+  getUserNamesAndPhones,
+  setQuotaOverride,
+  setUserStatus,
+  softDeleteUser,
+  updateUserProfile,
+};
 
 export async function ensureSeedAdminUser(
   phone: string,

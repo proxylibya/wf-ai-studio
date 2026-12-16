@@ -1,0 +1,136 @@
+import crypto from 'node:crypto';
+import { and, desc, eq, isNull } from 'drizzle-orm';
+import { getDb } from '../../../db/client';
+import { catalogs } from '../../../db/schema/index';
+import { getMemoryCatalogsMap, type CatalogRecord } from './catalog-memory-store';
+import { toCatalogRecord } from './catalog-repository';
+
+const MANUAL_CATALOG_HASH = 'manual-admin-catalog';
+
+function updateMemoryCatalog(
+  id: string,
+  patch: Partial<Pick<CatalogRecord, 'deletedAt' | 'status' | 'supplierId' | 'issuedAt' | 'firstPageMetadataIncomplete' | 'processingError'>>,
+): CatalogRecord | null {
+  const map = getMemoryCatalogsMap();
+  const row = map.get(id);
+  if (!row || row.deletedAt !== null) return null;
+  const updated: CatalogRecord = { ...row, ...patch, updatedAt: new Date() };
+  map.set(id, updated);
+  return updated;
+}
+
+export class CatalogAdminRepository {
+  async listAllActive(): Promise<CatalogRecord[]> {
+    try {
+      const db = getDb();
+      const rows = await db
+        .select()
+        .from(catalogs)
+        .where(isNull(catalogs.deletedAt))
+        .orderBy(desc(catalogs.uploadedAt));
+      return rows.map(toCatalogRecord);
+    } catch {
+      return [...getMemoryCatalogsMap().values()]
+        .filter((row) => row.deletedAt === null)
+        .sort((a, b) => b.uploadedAt.getTime() - a.uploadedAt.getTime());
+    }
+  }
+
+  async softDeleteAny(id: string): Promise<CatalogRecord | null> {
+    const now = new Date();
+    try {
+      const db = getDb();
+      const rows = await db
+        .update(catalogs)
+        .set({ deletedAt: now, updatedAt: now })
+        .where(and(eq(catalogs.id, id), isNull(catalogs.deletedAt)))
+        .returning();
+      return rows[0] ? toCatalogRecord(rows[0]) : null;
+    } catch {
+      return updateMemoryCatalog(id, { deletedAt: now });
+    }
+  }
+
+  async updateAfterReprocess(
+    id: string,
+    meta: { supplierId: string | null; issuedAt: Date | null; firstPageMetadataIncomplete: boolean },
+  ): Promise<CatalogRecord | null> {
+    const now = new Date();
+    const patch = {
+      status: 'completed' as const,
+      supplierId: meta.supplierId,
+      issuedAt: meta.issuedAt,
+      firstPageMetadataIncomplete: meta.firstPageMetadataIncomplete,
+      processingError: null,
+    };
+    try {
+      const db = getDb();
+      const rows = await db
+        .update(catalogs)
+        .set({ ...patch, updatedAt: now })
+        .where(and(eq(catalogs.id, id), isNull(catalogs.deletedAt)))
+        .returning();
+      return rows[0] ? toCatalogRecord(rows[0]) : null;
+    } catch {
+      return updateMemoryCatalog(id, patch);
+    }
+  }
+
+  async findOrCreateManualCatalog(adminUserId: string): Promise<CatalogRecord> {
+    try {
+      const db = getDb();
+      const existing = await db
+        .select()
+        .from(catalogs)
+        .where(and(eq(catalogs.fileHash, MANUAL_CATALOG_HASH), isNull(catalogs.deletedAt)))
+        .limit(1);
+      if (existing[0]) return toCatalogRecord(existing[0]);
+      const inserted = await db
+        .insert(catalogs)
+        .values({
+          userId: adminUserId,
+          status: 'completed',
+          fileHash: MANUAL_CATALOG_HASH,
+          storedBytes: 'manual://admin',
+          originalFilename: 'إضافات يدوية — الإدارة',
+          fileSizeBytes: 0,
+          fileType: 'Excel',
+        })
+        .returning();
+      if (!inserted[0]) throw new Error('Failed to create manual admin catalog');
+      return toCatalogRecord(inserted[0]);
+    } catch {
+      return findOrCreateMemoryManualCatalog(adminUserId);
+    }
+  }
+}
+
+function findOrCreateMemoryManualCatalog(adminUserId: string): CatalogRecord {
+  const map = getMemoryCatalogsMap();
+  for (const row of map.values()) {
+    if (row.fileHash === MANUAL_CATALOG_HASH && row.deletedAt === null) return row;
+  }
+  const now = new Date();
+  const created: CatalogRecord = {
+    id: crypto.randomUUID(),
+    userId: adminUserId,
+    supplierId: null,
+    supplierName: null,
+    partsCount: 0,
+    status: 'completed',
+    fileHash: MANUAL_CATALOG_HASH,
+    storedBytes: 'manual://admin',
+    originalFilename: 'إضافات يدوية — الإدارة',
+    fileSizeBytes: 0,
+    fileType: 'Excel',
+    issuedAt: null,
+    firstPageMetadataIncomplete: false,
+    uploadedAt: now,
+    processingError: null,
+    deletedAt: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  map.set(created.id, created);
+  return created;
+}

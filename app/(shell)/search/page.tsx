@@ -2,11 +2,14 @@
 
 import { Suspense } from 'react';
 import { PartsSearchTable } from '../../../components/search/PartsSearchTable';
+import { useCart } from '../../../hooks/use-cart';
 import { usePartsSearch } from '../../../hooks/use-parts-search';
 
 function SearchPageContent() {
-  const { query, data, loading, refetching, error, applyQuery } = usePartsSearch();
+  const { query, searchInput, setSearchInput, data, loading, refetching, error, applyQuery } = usePartsSearch();
+  const isMerchant = data?.viewer === 'merchant';
   const isGuest = data?.viewer === 'guest';
+  const { bookmarkedIds, busyPartId, errorMsg: cartErrorMsg, togglePart } = useCart(isMerchant);
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
@@ -22,7 +25,19 @@ function SearchPageContent() {
           {error}
         </div>
       ) : null}
-      <PartsSearchTable query={query} data={data} loading={loading} refetching={refetching} onApplyQuery={applyQuery} />
+      <PartsSearchTable
+        query={query}
+        searchInput={searchInput}
+        onSearchInputChange={setSearchInput}
+        data={data}
+        loading={loading}
+        refetching={refetching}
+        bookmarkedIds={bookmarkedIds}
+        busyPartId={busyPartId}
+        cartErrorMsg={cartErrorMsg}
+        onToggleCart={(partId, bookmarked) => { void togglePart(partId, bookmarked); }}
+        onApplyQuery={applyQuery}
+      />
     </div>
   );
 }

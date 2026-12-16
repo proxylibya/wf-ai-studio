@@ -8,6 +8,7 @@ export default defineConfig([
     'coverage/**',
     'playwright-report/**',
     'test-results/**',
+    '.playwright-cli/**',
     'data-wafar-clone/**',
     'tests/fixtures/**',
   ]),

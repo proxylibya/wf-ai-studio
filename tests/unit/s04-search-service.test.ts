@@ -34,14 +34,8 @@ function seedFixtureData() {
   const catFailed = crypto.randomUUID();
   const now = new Date('2026-12-15T10:00:00.000Z');
 
-  globalThis.__wafarUsersById?.set('u1', {
-    id: 'u1', fullName: 'تاجر نشط', phone: '+218911111111', city: 'طرابلس',
-    shopName: null, role: 'merchant', status: 'active', deletedAt: null,
-  });
-  globalThis.__wafarUsersById?.set('u2', {
-    id: 'u2', fullName: 'تاجر محظور', phone: '+218912222222', city: 'بنغازي',
-    shopName: null, role: 'merchant', status: 'blocked', deletedAt: null,
-  });
+  globalThis.__wafarUsersById?.set('u1', { id: 'u1', fullName: 'تاجر نشط', phone: '+218911111111', city: 'طرابلس', shopName: null, role: 'merchant', status: 'active', deletedAt: null });
+  globalThis.__wafarUsersById?.set('u2', { id: 'u2', fullName: 'تاجر محظور', phone: '+218912222222', city: 'بنغازي', shopName: null, role: 'merchant', status: 'blocked', deletedAt: null });
   globalThis.__wafarSuppliers?.set(supA, { id: supA, name: 'المدار', mergedIntoId: null, createdAt: now, updatedAt: now });
   globalThis.__wafarSuppliers?.set(supB, { id: supB, name: 'النخبة', mergedIntoId: null, createdAt: now, updatedAt: now });
 
@@ -81,7 +75,14 @@ function seedFixtureData() {
       family: 'brakes', familyPage: 1, rowNumber: 3, createdAt: now, updatedAt: now,
     },
   ];
-  for (const row of rows) globalThis.__wafarParts?.set(row.id, row);
+  const inactiveRow: PartRecord = {
+    id: crypto.randomUUID(), catalogId: catFailed, supplierId: supB,
+    itemNumber: 'FAIL-1', itemName: 'قطعة من ملف فاشل', carModel: null,
+    originalNumber: 'FAIL-001', type: 'صيني', pricePrimary: '10.000',
+    priceSecondaryAmount: null, priceSecondaryLabel: null,
+    family: 'filters', familyPage: 1, rowNumber: 1, createdAt: now, updatedAt: now,
+  };
+  for (const row of [...rows, inactiveRow]) globalThis.__wafarParts?.set(row.id, row);
   return { supA, supB, catDone };
 }
 

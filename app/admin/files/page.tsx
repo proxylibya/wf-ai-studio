@@ -1,17 +1,10 @@
-import { BareLayout } from '../../../components/layout/BareLayout';
-import { PlaceholderPage } from '../../../components/layout/PlaceholderPage';
+import { AdminFilesTable } from '../../../components/admin/AdminFilesTable';
+import { AdminShell } from '../../../components/admin/AdminShell';
 
 export default function AdminFilesPage() {
   return (
-    <BareLayout maxWidthClass="max-w-xl">
-      <PlaceholderPage
-        embedded
-        title="إدارة الملفات"
-        description="مراجعة الكتالوجات وحذفها وإعادة معالجتها تتفعل في الشريحة S06."
-        scopeLabel="S06"
-        backHref="/admin"
-        backLabel="العودة إلى الإدارة"
-      />
-    </BareLayout>
+    <AdminShell>
+      <AdminFilesTable />
+    </AdminShell>
   );
 }

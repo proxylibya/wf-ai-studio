@@ -1,17 +1,10 @@
-import { BareLayout } from '../../../components/layout/BareLayout';
-import { PlaceholderPage } from '../../../components/layout/PlaceholderPage';
+import { AdminShell } from '../../../components/admin/AdminShell';
+import { AdminSuppliersTable } from '../../../components/admin/AdminSuppliersTable';
 
 export default function AdminSuppliersPage() {
   return (
-    <BareLayout maxWidthClass="max-w-xl">
-      <PlaceholderPage
-        embedded
-        title="إدارة الموردين"
-        description="إدارة الموردين ودمجهم تتفعل في الشريحة S06."
-        scopeLabel="S06"
-        backHref="/admin"
-        backLabel="العودة إلى الإدارة"
-      />
-    </BareLayout>
+    <AdminShell>
+      <AdminSuppliersTable />
+    </AdminShell>
   );
 }

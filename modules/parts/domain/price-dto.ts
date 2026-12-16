@@ -5,6 +5,41 @@ import type {
   PartSearchQuery,
 } from '../../../shared/contracts/index';
 
+export interface NewPartInsert {
+  catalogId: string;
+  supplierId: string;
+  itemNumber: string;
+  itemName: string;
+  carModel: string | null;
+  originalNumber: string;
+  type: string;
+  pricePrimary: string | null;
+  priceSecondaryAmount: string | null;
+  priceSecondaryLabel: string | null;
+  family: PartFamilyKey;
+  familyPage: number;
+  rowNumber: number;
+}
+
+export interface PartRecord extends NewPartInsert {
+  id: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface CartPartSummary {
+  id: string;
+  catalogId: string;
+  supplierId: string;
+  itemNumber: string;
+  itemName: string;
+  carModel: string | null;
+  originalNumber: string;
+  type: string;
+  family: PartFamilyKey;
+  createdAt: Date;
+}
+
 export interface PartSearchRawRow {
   id: string;
   catalogId: string;

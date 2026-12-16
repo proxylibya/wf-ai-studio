@@ -2,29 +2,11 @@ import crypto from 'node:crypto';
 import { and, count, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { getDb } from '../../../db/client';
 import { catalogs, parts } from '../../../db/schema/index';
-import type { PartFamilyKey } from '../../../shared/constants';
+import { PartFamilyKeySchema } from '../../../shared/contracts/index';
+import { countActiveMemoryParts, findActiveMemoryPartsByIds } from '../domain/search-memory';
+import type { CartPartSummary, NewPartInsert, PartRecord } from '../domain/price-dto';
 
-export interface NewPartInsert {
-  catalogId: string;
-  supplierId: string;
-  itemNumber: string;
-  itemName: string;
-  carModel: string | null;
-  originalNumber: string;
-  type: string;
-  pricePrimary: string | null;
-  priceSecondaryAmount: string | null;
-  priceSecondaryLabel: string | null;
-  family: PartFamilyKey;
-  familyPage: number;
-  rowNumber: number;
-}
-
-export interface PartRecord extends NewPartInsert {
-  id: string;
-  createdAt: Date;
-  updatedAt: Date;
-}
+export type { CartPartSummary, NewPartInsert, PartRecord };
 
 declare global {
   var __wafarParts: Map<string, PartRecord> | undefined;
@@ -95,7 +77,34 @@ export class PartRepository {
         .where(and(isNull(catalogs.deletedAt), eq(catalogs.status, 'completed')));
       return rows[0]?.total ?? 0;
     } catch {
-      return memoryParts.size;
+      return countActiveMemoryParts();
+    }
+  }
+
+  async findActiveSummariesByIds(partIds: string[]): Promise<CartPartSummary[]> {
+    const unique = [...new Set(partIds.filter((id) => id.length > 0))];
+    if (unique.length === 0) return [];
+    try {
+      const db = getDb();
+      const rows = await db
+        .select({
+          id: parts.id,
+          catalogId: parts.catalogId,
+          supplierId: parts.supplierId,
+          itemNumber: parts.itemNumber,
+          itemName: parts.itemName,
+          carModel: parts.carModel,
+          originalNumber: parts.originalNumber,
+          type: parts.type,
+          family: parts.family,
+          createdAt: parts.createdAt,
+        })
+        .from(parts)
+        .innerJoin(catalogs, eq(parts.catalogId, catalogs.id))
+        .where(and(inArray(parts.id, unique), isNull(catalogs.deletedAt), eq(catalogs.status, 'completed')));
+      return rows.map((row) => ({ ...row, family: PartFamilyKeySchema.catch('engine').parse(row.family) }));
+    } catch {
+      return findActiveMemoryPartsByIds(unique);
     }
   }
 }

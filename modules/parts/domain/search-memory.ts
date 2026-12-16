@@ -1,8 +1,7 @@
 import type { PartSearchQuery, SearchFilterOptionsDto } from '../../../shared/contracts/index';
 import { PART_FAMILIES, type CatalogStatus, type PartFamilyKey } from '../../../shared/constants';
 import { searchIndexedParts } from '../../search/index';
-import type { PartRecord } from '../repository/part-repository';
-import type { PartSearchRawRow } from './price-dto';
+import type { CartPartSummary, PartRecord, PartSearchRawRow } from './price-dto';
 
 interface MemoryCatalogStub {
   id: string;
@@ -16,7 +15,7 @@ interface MemorySupplierStub {
   name: string;
 }
 
-function readGlobalMap<T>(key: string): Map<string, T> {
+export function readGlobalMap<T>(key: string): Map<string, T> {
   const val: unknown = Reflect.get(globalThis, key);
   return val instanceof Map ? (val as Map<string, T>) : new Map<string, T>();
 }
@@ -127,4 +126,32 @@ export function countMemoryPartsByFamily(): Record<PartFamilyKey, number> {
     counts[row.family] = (counts[row.family] ?? 0) + 1;
   }
   return counts;
+}
+
+export function countActiveMemoryParts(): number {
+  return getActiveMemoryRows().length;
+}
+
+export function findActiveMemoryPartsByIds(partIds: string[]): CartPartSummary[] {
+  if (partIds.length === 0) return [];
+  const wanted = new Set(partIds);
+  const partsMap = readGlobalMap<PartRecord>('__wafarParts');
+  const activeCatalogs = getActiveCatalogMap();
+  const summaries: CartPartSummary[] = [];
+  for (const part of partsMap.values()) {
+    if (!wanted.has(part.id) || !activeCatalogs.has(part.catalogId)) continue;
+    summaries.push({
+      id: part.id,
+      catalogId: part.catalogId,
+      supplierId: part.supplierId,
+      itemNumber: part.itemNumber,
+      itemName: part.itemName,
+      carModel: part.carModel,
+      originalNumber: part.originalNumber,
+      type: part.type,
+      family: part.family,
+      createdAt: part.createdAt,
+    });
+  }
+  return summaries;
 }

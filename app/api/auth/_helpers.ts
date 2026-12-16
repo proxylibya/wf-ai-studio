@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { ChangePasswordRequestSchema } from '../../../shared/contracts/index';
 import { createApiError, type ApiError, type ApiErrorCode } from '../../../shared/errors';
 
 const ERROR_STATUS_MAP: Record<ApiErrorCode, number> = {
@@ -54,4 +55,31 @@ export async function parseJsonBody(req: NextRequest): Promise<unknown | null> {
 
 export function validationErrorResponse(message: string): NextResponse {
   return jsonErr(createApiError('VALIDATION_ERROR', message));
+}
+
+export async function handlePasswordChangePost(
+  req: NextRequest,
+  guard: { ok: true; user: { id: string; phone: string } } | { ok: false; error: ApiError },
+  changeFn: (
+    userId: string,
+    phone: string,
+    currentPassword: string,
+    newPassword: string,
+  ) => Promise<{ ok: true; message: string; setCookieHeader: string } | { ok: false; error: ApiError }>,
+): Promise<NextResponse> {
+  if (!guard.ok) return jsonErr(guard.error);
+  const body = await parseJsonBody(req);
+  if (!body) return validationErrorResponse('بيانات الطلب غير صالحة');
+  const parsed = ChangePasswordRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return validationErrorResponse(parsed.error.issues[0]?.message ?? 'يرجى التحقق من كلمة المرور');
+  }
+  const result = await changeFn(
+    guard.user.id,
+    guard.user.phone,
+    parsed.data.currentPassword,
+    parsed.data.newPassword,
+  );
+  if (!result.ok) return jsonErr(result.error);
+  return jsonOk({ changed: true as const, message: result.message }, result.setCookieHeader);
 }

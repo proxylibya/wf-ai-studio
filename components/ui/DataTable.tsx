@@ -65,7 +65,7 @@ function TableHead<T>({ columns, sortKey, sortDir, onSortChange }: { columns: Da
   );
 }
 
-function TableBody<T>({ rows, rowKey, columns, loading, emptyState }: { rows: T[]; rowKey: (row: T) => string; columns: DataTableColumn<T>[]; loading: boolean; emptyState: ReactNode }) {
+function TableBody<T>({ rows, rowKey, columns, loading }: { rows: T[]; rowKey: (row: T) => string; columns: DataTableColumn<T>[]; loading: boolean }) {
   if (loading) {
     return (
       <tbody className="divide-y divide-slate-200 dark:divide-[#2a3038]">
@@ -79,9 +79,7 @@ function TableBody<T>({ rows, rowKey, columns, loading, emptyState }: { rows: T[
       </tbody>
     );
   }
-  if (rows.length === 0) {
-    return <tbody><tr><td colSpan={columns.length} className="px-4 py-10 text-center">{emptyState}</td></tr></tbody>;
-  }
+  if (rows.length === 0) return null;
   return (
     <tbody className="divide-y divide-slate-200 dark:divide-[#2a3038]">
       {rows.map((row) => (
@@ -117,11 +115,18 @@ export function DataTable<T>(props: DataTableProps<T>) {
         </div>
       ) : null}
       {props.aboveTable}
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-[#2a3038] dark:bg-[#1b1f24]">
-        <table className="w-full border-collapse text-sm">
-          <TableHead columns={props.columns} sortDir={props.sortDir ?? 'desc'} {...(props.sortKey ? { sortKey: props.sortKey } : {})} {...(props.onSortChange ? { onSortChange: props.onSortChange } : {})} />
-          <TableBody rows={props.rows} rowKey={props.rowKey} columns={props.columns} loading={props.loading ?? false} emptyState={props.emptyState} />
-        </table>
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-[#2a3038] dark:bg-[#1b1f24]">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <TableHead columns={props.columns} sortDir={props.sortDir ?? 'desc'} {...(props.sortKey ? { sortKey: props.sortKey } : {})} {...(props.onSortChange ? { onSortChange: props.onSortChange } : {})} />
+            <TableBody rows={props.rows} rowKey={props.rowKey} columns={props.columns} loading={props.loading ?? false} />
+          </table>
+        </div>
+        {!props.loading && props.rows.length === 0 ? (
+          <div className="border-t border-slate-200 px-4 py-10 text-center dark:border-[#2a3038]">
+            {props.emptyState}
+          </div>
+        ) : null}
       </div>
       <DataTablePagination page={props.page} pageSize={props.pageSize} totalCount={props.totalCount} onPageChange={props.onPageChange} onPageSizeChange={props.onPageSizeChange} />
     </div>

@@ -19,7 +19,7 @@ function stemArabicToken(token: string): string {
   if (word.length > 4 && word.startsWith('ال')) {
     word = word.slice(2);
   }
-  const suffixes = ['ات', 'ون', 'ين', 'ان', 'يه', 'ه', 'ي'];
+  const suffixes = ['يات', 'ات', 'ون', 'ين', 'ان', 'يه', 'ه', 'ي'];
   for (const suffix of suffixes) {
     if (word.length - suffix.length >= 3 && word.endsWith(suffix)) {
       word = word.slice(0, -suffix.length);

@@ -35,5 +35,13 @@ export {
   runCatalogExtractionPipeline,
   type ExtractionRunnerOptions,
 } from './service/extraction-pipeline';
+export {
+  adminDeleteCatalog,
+  adminListCatalogs,
+  adminReprocessCatalog,
+  ensureManualCatalog,
+  listCompletedCatalogOptions,
+  type ReprocessCatalogOutcome,
+} from './service/catalog-admin-service';
 
 export const CATALOGS_MODULE_READY = true;

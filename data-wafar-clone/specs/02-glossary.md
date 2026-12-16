@@ -103,6 +103,21 @@
 | `recordSearchStat` | parts | زيادة عدّاد `SearchStat` اليومي عند تنفيذ بحث فعلي (يشمل الزوار) |
 | `getSearchFilterOptions` | parts | جلب القيم الفعلية للفلاتر (الموديلات، الأنواع، الموردون، الملفات) |
 | `searchIndexedParts` | search | تنفيذ شرط البحث المفهرس (تجذيع عربي `to_tsvector('arabic')` + بحث جزئي `pg_trgm`) |
+| `listBookmarks` / `getBookmarkedPartIds` | bookmarks | جلب مدخلات السلة ومعرفات القطع المحفوظة للتاجر دون أسعار |
+| `submitContactMessage` | support | التحقق والحماية وحفظ رسالة تواصل جديدة في `ContactMessage` |
+| `RateLimitRepository` | auth | محدد معدل الطلبات لكل IP بنوافذ وحدود قابلة للتخصيص |
+| `requireAdminSession` | auth | حارس جلسة الأدمن الواحد للتحقق من جلسة `admin` والدور النشط وحالة `mustChangePassword` (R6) |
+| `changeMerchantPassword` / `changeAdminInitialPassword` | auth | تغيير كلمة مرور التاجر مع إبطال الجلسات الأخرى، وتغيير كلمة مرور الأدمن الإلزامي عند أول دخول |
+| `updateUserProfile` | users | تحديث الاسم الكامل والمدينة واسم المحل للمستخدم الحالي في `/profile` |
+| `adminGetUserById` / `getUserNamesAndPhones` | users | قراءة سجل مستخدم مفصل للأدمن وجلب أسماء وهواتف المالكين بالمعرفات |
+| `countContactMessages` | support | عد رسائل التواصل الإجمالي للوحة قيادة الأدمن |
+| `countSuppliers` / `listActiveSupplierOptions` | suppliers | عد الموردين النشطين وجلب قائمة الخيارات غير المدموجة للأدمن |
+| `listCompletedCatalogOptions` | catalogs | جلب خيارات الكتالوجات المكتملة لنموذج إضافة وتعديل القطع |
+| `getAuditLogs` | admin | عرض سجل النشاط الإلحاقي `AuditLog` في لوحة الأدمن |
+| `getAdminPlatformSettings` / `updateAdminPlatformSettings` | admin | قراءة وتحديث مفاتيح `PlatformSetting` (التواصل وOTP) دون المساس بحدود `LIMITS` |
+| `adminListParts` | parts | عرض وبحث القطع في لوحة الأدمن `/admin/parts` |
+| `ensureManualCatalog` | catalogs | توفير أو إنشاء كتالوج نظامي افتراضي للإضافات اليدوية الإدارية |
+| `removeBookmarksByUser` / `removeBookmarksByCatalog` / `removeBookmarksByPartIds` | bookmarks | تنظيف مراجع السلة عند الحذف المنطقي للمستخدم أو الكتالوج أو استبدال القطع |
 
 ## مكوّنات الواجهة
 
@@ -125,6 +140,20 @@
 | `PartsSearchTable` | جدول عرض القطع في `/search` مع إخفاء السعر للزائر ودمج `PriceCell` و`CartButton` |
 | `PublicCatalogsTable` | جدول الكتالوجات العامة في `/catalogs` مع التوجيه إلى `/search?file=<id>` |
 | `HomeOverview` | واجهة الرئيسية: شريط البحث و4 إحصائيات و7 وجهات وآخر 3 كتالوجات و6 عائلات |
+| `CartTable` | جدول سلة المشتريات الموحّد في `/cart` بحد 99 دون سعر أو كمية أو شراء |
+| `ContactForm` | نموذج «اتصل بنا» العام بحقل `+218` وحماية الآليات في `/contact` |
+| `ProfileView` | واجهة الملف الشخصي في `/profile` لتعديل البيانات وتغيير كلمة المرور دون حذف حساب |
+| `AdminDashboardView` | لوحة قيادة الأدمن وملخص الإحصاءات في `/admin` |
+| `AdminUsersTable` | جدول إدارة المستخدمين والحظر والحذف المنطقي وضبط الحصة في `/admin/users` |
+| `AdminUserEditDialog` | نافذة تعديل بيانات وحالة وتجاوز الحصة للمستخدم من `/admin/users` |
+| `AdminFilesTable` | جدول مراجعة وحذف وإعادة معالجة الملفات في `/admin/files` |
+| `AdminSuppliersTable` | جدول إدارة ودمج الموردين في `/admin/suppliers` |
+| `AdminPartsTable` | جدول تعديل وإضافة القطع اليدوية في `/admin/parts` |
+| `AdminPartFormDialog` | نافذة إضافة أو تعديل قطعة يدويًا من `/admin/parts` |
+| `AdminSettingsForm` | نموذج إعدادات المنصة (`PlatformSetting`) دون لمس الحدود في `/admin/settings` |
+| `AdminContactMessagesTable` | جدول رسائل التواصل في `/admin/contact-messages` |
+| `AdminAuditLogTable` | جدول سجل النشاط الإلحاقي في `/admin/audit-log` |
+| `AdminForcePasswordForm` | نموذج تغيير كلمة المرور الإلزامي للأدمن عند أول دخول (`mustChangePassword`) |
 
 ## المكتبات والأدوات المعتمدة
 

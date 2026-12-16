@@ -3,10 +3,16 @@ import { extractCookieValue, getSessionByToken, SESSION_COOKIE_NAMES } from './s
 
 export { normalizePhone } from './domain/phone';
 export { COMMON_PASSWORDS, hashPassword, normalizePassword, verifyPassword } from './domain/password';
-export { verifyFormBotGuard } from './domain/bot-guard';
+export { RateLimitRepository, verifyFormBotGuard } from './domain/bot-guard';
 export { createCredential } from './service/credential-service';
 export { isAccountLocked, lockAccount, unlockAccount } from './service/lock-service';
 export { issueOtp, verifyOtp } from './service/otp-service';
+export {
+  changeAdminInitialPassword,
+  changeMerchantPassword,
+  getCredentialMustChangePassword,
+  type PasswordChangeResult,
+} from './service/password-service';
 export {
   buildClearSessionCookieHeader,
   buildSessionSetCookieHeader,
@@ -21,7 +27,12 @@ export { signUpMerchant } from './service/sign-up-service';
 export { signInWithScope } from './service/sign-in-service';
 export { ensureSeedAdminAccount } from './service/seed-admin-service';
 export { forgotPasswordFlow, forgotPasswordFlow as handleForgotPassword } from './service/forgot-password-service';
-export { requireMerchantSession, type MerchantGuardResult } from './service/session-guard';
+export {
+  requireAdminSession,
+  requireMerchantSession,
+  type AdminGuardResult,
+  type MerchantGuardResult,
+} from './service/session-guard';
 
 export async function getSessionFromCookieHeader(cookieHeader: string | null, scope: SessionScope) {
   const token = extractCookieValue(cookieHeader, SESSION_COOKIE_NAMES[scope]);

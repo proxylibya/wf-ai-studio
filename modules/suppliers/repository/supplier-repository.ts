@@ -1,37 +1,17 @@
-import crypto from 'node:crypto';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { getDb } from '../../../db/client';
-import { suppliers } from '../../../db/schema/index';
+import { catalogs, parts, suppliers } from '../../../db/schema/index';
+import type { AdminListQuery } from '../../../shared/contracts/index';
+import {
+  listMemoryAdminSuppliers,
+  memorySuppliers,
+  mergeMemorySuppliers,
+  upsertMemorySupplier,
+  type AdminSupplierRow,
+  type SupplierRecord,
+} from './supplier-memory-store';
 
-export interface SupplierRecord {
-  id: string;
-  name: string;
-  mergedIntoId: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-declare global {
-  var __wafarSuppliers: Map<string, SupplierRecord> | undefined;
-}
-
-const memorySuppliers = (globalThis.__wafarSuppliers ??= new Map<string, SupplierRecord>());
-
-function upsertMemorySupplier(name: string): SupplierRecord {
-  for (const row of memorySuppliers.values()) {
-    if (row.name === name && row.mergedIntoId === null) return row;
-  }
-  const now = new Date();
-  const created: SupplierRecord = {
-    id: crypto.randomUUID(),
-    name,
-    mergedIntoId: null,
-    createdAt: now,
-    updatedAt: now,
-  };
-  memorySuppliers.set(created.id, created);
-  return created;
-}
+export type { AdminSupplierRow, SupplierRecord };
 
 export class SupplierRepository {
   async findOrCreateByName(normalizedName: string): Promise<SupplierRecord> {
@@ -69,6 +49,113 @@ export class SupplierRepository {
         if (mem) map.set(id, mem.name);
       }
       return map;
+    }
+  }
+
+  async countActive(): Promise<number> {
+    try {
+      const db = getDb();
+      const rows = await db
+        .select({ total: count() })
+        .from(suppliers)
+        .where(isNull(suppliers.mergedIntoId));
+      return rows[0]?.total ?? 0;
+    } catch {
+      let total = 0;
+      for (const s of memorySuppliers.values()) {
+        if (s.mergedIntoId === null) total += 1;
+      }
+      return total;
+    }
+  }
+
+  async listActiveOptions(): Promise<Array<{ id: string; name: string }>> {
+    try {
+      const db = getDb();
+      return await db
+        .select({ id: suppliers.id, name: suppliers.name })
+        .from(suppliers)
+        .where(isNull(suppliers.mergedIntoId))
+        .orderBy(suppliers.name);
+    } catch {
+      return [...memorySuppliers.values()]
+        .filter((s) => s.mergedIntoId === null)
+        .map((s) => ({ id: s.id, name: s.name }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+    }
+  }
+
+  async listAdmin(query: AdminListQuery): Promise<{ items: AdminSupplierRow[]; totalCount: number }> {
+    try {
+      const db = getDb();
+      const all = await db.select().from(suppliers).orderBy(desc(suppliers.createdAt));
+      const catCounts = await db
+        .select({ supplierId: catalogs.supplierId, total: sql<number>`count(*)::int` })
+        .from(catalogs)
+        .where(isNull(catalogs.deletedAt))
+        .groupBy(catalogs.supplierId);
+      const partCounts = await db
+        .select({ supplierId: parts.supplierId, total: sql<number>`count(*)::int` })
+        .from(parts)
+        .groupBy(parts.supplierId);
+      const catMap = new Map(catCounts.map((c) => [c.supplierId ?? '', c.total]));
+      const partMap = new Map(partCounts.map((p) => [p.supplierId, p.total]));
+      const q = query.q.trim().toLowerCase();
+      const filtered: AdminSupplierRow[] = all
+        .filter((s) => !q || s.name.toLowerCase().includes(q))
+        .map((s) => ({
+          ...s,
+          catalogsCount: catMap.get(s.id) ?? 0,
+          partsCount: partMap.get(s.id) ?? 0,
+        }));
+      const factor = query.dir === 'asc' ? 1 : -1;
+      filtered.sort((a, b) => {
+        if (query.sort === 'name') return a.name.localeCompare(b.name, 'ar') * factor;
+        if (query.sort === 'catalogsCount') return (a.catalogsCount - b.catalogsCount) * factor;
+        if (query.sort === 'partsCount') return (a.partsCount - b.partsCount) * factor;
+        return (a.createdAt.getTime() - b.createdAt.getTime()) * factor;
+      });
+      const offset = (query.page - 1) * query.pageSize;
+      return { items: filtered.slice(offset, offset + query.pageSize), totalCount: filtered.length };
+    } catch {
+      return listMemoryAdminSuppliers(query);
+    }
+  }
+
+  async findById(id: string): Promise<SupplierRecord | null> {
+    try {
+      const db = getDb();
+      const rows = await db.select().from(suppliers).where(eq(suppliers.id, id)).limit(1);
+      return rows[0] ?? null;
+    } catch {
+      return memorySuppliers.get(id) ?? null;
+    }
+  }
+
+  async mergeSuppliers(sourceId: string, targetId: string): Promise<boolean> {
+    const now = new Date();
+    try {
+      const db = getDb();
+      return await db.transaction(async (tx) => {
+        const [src] = await tx.select().from(suppliers).where(eq(suppliers.id, sourceId)).limit(1);
+        const [dst] = await tx.select().from(suppliers).where(eq(suppliers.id, targetId)).limit(1);
+        if (!src || !dst || src.mergedIntoId !== null || dst.mergedIntoId !== null) return false;
+        await tx
+          .update(suppliers)
+          .set({ mergedIntoId: targetId, updatedAt: now })
+          .where(eq(suppliers.id, sourceId));
+        await tx
+          .update(catalogs)
+          .set({ supplierId: targetId, updatedAt: now })
+          .where(eq(catalogs.supplierId, sourceId));
+        await tx
+          .update(parts)
+          .set({ supplierId: targetId, updatedAt: now })
+          .where(eq(parts.supplierId, sourceId));
+        return true;
+      });
+    } catch {
+      return mergeMemorySuppliers(sourceId, targetId);
     }
   }
 }
