@@ -7,8 +7,10 @@ import {
   countMemoryActiveCatalogs,
   countMemoryMonthlyUploads,
   findMemoryActiveByHash,
+  findMemoryCatalogById,
   findMemoryCatalogForUser,
   insertMemoryCatalogWithTask,
+  listCompletedMemoryCatalogs,
   listMemoryCatalogsByUser,
   softDeleteMemoryCatalog,
   type CatalogRecord,
@@ -133,6 +135,21 @@ export class CatalogRepository extends ProcessingTaskRepository {
     }
   }
 
+  async findById(id: string): Promise<CatalogRecord | null> {
+    try {
+      const db = getDb();
+      const rows = await db
+        .select()
+        .from(catalogs)
+        .where(and(eq(catalogs.id, id), isNull(catalogs.deletedAt)))
+        .limit(1);
+      const row = rows[0];
+      return row ? toCatalogRecord(row) : null;
+    } catch {
+      return findMemoryCatalogById(id);
+    }
+  }
+
   async findByIdForUser(id: string, userId: string): Promise<CatalogRecord | null> {
     try {
       const db = getDb();
@@ -167,10 +184,28 @@ export class CatalogRepository extends ProcessingTaskRepository {
   async countAllActive(): Promise<number> {
     try {
       const db = getDb();
-      const rows = await db.select({ total: count() }).from(catalogs).where(isNull(catalogs.deletedAt));
+      const rows = await db
+        .select({ total: count() })
+        .from(catalogs)
+        .where(and(isNull(catalogs.deletedAt), eq(catalogs.status, 'completed')));
       return rows[0]?.total ?? 0;
     } catch {
       return countAllMemoryActiveCatalogs();
+    }
+  }
+
+  async listCompletedActive(limit?: number): Promise<CatalogRecord[]> {
+    try {
+      const db = getDb();
+      const query = db
+        .select()
+        .from(catalogs)
+        .where(and(isNull(catalogs.deletedAt), eq(catalogs.status, 'completed')))
+        .orderBy(desc(catalogs.updatedAt), desc(catalogs.uploadedAt));
+      const rows = typeof limit === 'number' ? await query.limit(limit) : await query;
+      return rows.map(toCatalogRecord);
+    } catch {
+      return listCompletedMemoryCatalogs(limit);
     }
   }
 }

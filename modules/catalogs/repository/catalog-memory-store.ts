@@ -76,9 +76,16 @@ export function countMemoryActiveCatalogs(userId: string): number {
 export function countAllMemoryActiveCatalogs(): number {
   let total = 0;
   for (const row of memoryCatalogs.values()) {
-    if (row.deletedAt === null) total += 1;
+    if (row.deletedAt === null && row.status === 'completed') total += 1;
   }
   return total;
+}
+
+export function listCompletedMemoryCatalogs(limit?: number): CatalogRecord[] {
+  const rows = [...memoryCatalogs.values()]
+    .filter((row) => row.deletedAt === null && row.status === 'completed')
+    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+  return typeof limit === 'number' ? rows.slice(0, limit) : rows;
 }
 
 export function insertMemoryCatalogWithTask(input: CreateCatalogInput): {
@@ -122,6 +129,12 @@ export function listMemoryCatalogsByUser(userId: string): CatalogRecord[] {
   return [...memoryCatalogs.values()]
     .filter((row) => row.userId === userId && row.deletedAt === null)
     .sort((a, b) => b.uploadedAt.getTime() - a.uploadedAt.getTime());
+}
+
+export function findMemoryCatalogById(id: string): CatalogRecord | null {
+  const row = memoryCatalogs.get(id);
+  if (!row || row.deletedAt !== null) return null;
+  return row;
 }
 
 export function findMemoryCatalogForUser(id: string, userId: string): CatalogRecord | null {
@@ -174,22 +187,52 @@ export function claimMemoryPendingTask(): ProcessingTaskRecord | null {
   return updated;
 }
 
-export function completeMemoryStubTask(taskId: string, catalogId: string): void {
+export function markMemoryCatalogProcessing(catalogId: string): void {
+  const cat = memoryCatalogs.get(catalogId);
+  if (cat && cat.deletedAt === null) {
+    memoryCatalogs.set(catalogId, { ...cat, status: 'processing', updatedAt: new Date() });
+  }
+}
+
+export function completeMemoryExtractionTask(
+  taskId: string,
+  catalogId: string,
+  meta: { supplierId: string | null; issuedAt: Date | null; firstPageMetadataIncomplete: boolean },
+): void {
   const now = new Date();
   const task = memoryTasks.get(taskId);
   if (task) memoryTasks.set(taskId, { ...task, status: 'succeeded', updatedAt: now });
   const cat = memoryCatalogs.get(catalogId);
   if (cat && cat.deletedAt === null) {
-    memoryCatalogs.set(catalogId, { ...cat, status: 'processing', updatedAt: now });
+    memoryCatalogs.set(catalogId, {
+      ...cat,
+      status: 'completed',
+      supplierId: meta.supplierId,
+      issuedAt: meta.issuedAt,
+      firstPageMetadataIncomplete: meta.firstPageMetadataIncomplete,
+      processingError: null,
+      updatedAt: now,
+    });
   }
 }
 
-export function failMemoryTask(taskId: string, catalogId: string, errorMessage: string): void {
+export function failMemoryTask(
+  taskId: string,
+  catalogId: string,
+  errorMessage: string,
+  firstPageMetadataIncomplete?: boolean,
+): void {
   const now = new Date();
   const task = memoryTasks.get(taskId);
   if (task) memoryTasks.set(taskId, { ...task, status: 'failed', updatedAt: now });
   const cat = memoryCatalogs.get(catalogId);
   if (cat && cat.deletedAt === null) {
-    memoryCatalogs.set(catalogId, { ...cat, status: 'failed', processingError: errorMessage, updatedAt: now });
+    memoryCatalogs.set(catalogId, {
+      ...cat,
+      status: 'failed',
+      processingError: errorMessage,
+      firstPageMetadataIncomplete: firstPageMetadataIncomplete ?? cat.firstPageMetadataIncomplete,
+      updatedAt: now,
+    });
   }
 }

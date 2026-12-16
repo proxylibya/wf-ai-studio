@@ -32,6 +32,8 @@
 | `PART_FAMILIES` | `brakes` فرامل، `filters` فلاتر، `batteries` بطاريات، `cooling` تبريد، `engine` محرك، `suspension` تعليق |
 | `PAGE_SIZE_OPTIONS` | `20` \| `50` \| `100` (الافتراضي 20؛ التغيير يعيد للصفحة الأولى) |
 | `LIMITS` | `MAX_FILE_BYTES=104857600` (يُعرض «100MB»), `MONTHLY_UPLOADS=50`, `ACTIVE_CATALOGS=300`, `ADMIN_MONTHLY_OVERRIDE=500`, `ADMIN_ACTIVE_OVERRIDE=1500`, `CART_MAX=99`, `RETENTION_DAYS=90`, `LOCK_MINUTES=15`, `LOCK_MAX_ATTEMPTS=5` |
+| `TEXT_QUALITY_THRESHOLD` | عتبة بوابة جودة النص (`D-012`/`D-085`): حد أدنى 20 محرفًا صالحًا، حد أقصى 15% محارف غريبة، وحد أدنى 65% محارف صالحة |
+| `EXTRACTION_LIMITS` | حدود الاستخراج للملف الواحد (`D-085`): 1000 صفحة كحد أقصى، 50000 صف مستخرج كحد أقصى |
 | `OtpPurpose` | `signup` \| `password-reset` — غرض رمز OTP |
 | `SessionScope` | `merchant` أو `admin` — نطاق الجلسة يفصل منطقة الأدمن عن منطقة التاجر |
 | `LIBYAN_CITIES` | قائمة ثابتة قابلة للبحث بكل مدن ليبيا؛ عناصر البداية: طرابلس، بنغازي، مصراتة، البيضاء، سبها، الزاوية، زليتن، الخمس، ترهونة، غريان، بني وليد، سرت، درنة، طبرق، المرج، شحات، إمساعد، اجدابيا، جالو، الكفرة، مرزق، أوباري، الزنتان، نالوت، صبراتة، الجميل، العزيزية، القره بوللي، تاجوراء، مسلاتة، ودان، هون، سوكنة، براق، رقدالين (الزيادة عبر إضافة مسجّلة) |
@@ -57,9 +59,12 @@
 | `normalizeColumns` | extract | توجيه كل قيمة إلى عمودها الأساسي تلقائيًا (بلا مطابقة يدوية) |
 | `deduplicateRows` | extract | إزالة التكرار: ملف + صفحة + سطر |
 | `normalizeSupplierName` | suppliers | توحيد المسافات، حذف ترقيم طرفي، حذف «شركة/مؤسسة» و«للبيع» — لا يدمج موردين |
+| `upsertSupplierByName` | suppliers | إيجاد أو إنشاء سجل مورد باسمه المطبّع لربطه بالكتالوج في F05 |
 | `splitCarModelFromName` | parts | فصل موديل السيارة من اسم الصنف؛ السنوات تبقى داخل الاسم |
 | `assignFamily` | parts | إسناد القطعة لعائلة من `PART_FAMILIES` |
 | `normalizePrice` | parts | قراءة المبلغ/المبلغين وتسميتهما وتعيين الأساسي |
+| `saveExtractedParts` | parts | حفظ قطع الكتالوج بالدفعات مع تطبيق فصل الموديل والعائلة والسعر |
+| `countPartsByCatalogs` | parts | حساب عدد القطع لكل كتالوج لعرضه في قائمة ملفاتي |
 | `searchParts` | parts | البحث والفلاتر والترتيب وعدّاد البحثات (تُحجب السعر للزائر هنا) |
 | `addBookmark` / `removeBookmark` | bookmarks | إضافة/حذف من السلة مع حد 99 |
 | `logAdminAction` | admin | إلحاق سطر AuditLog |
@@ -90,9 +95,14 @@
 | `softDeleteMyCatalog` | catalogs | حذف منطقي لملف المالك (`deletedAt`) وتحرير مكان الحصة النشطة |
 | `retryMyCatalog` | catalogs | جدولة مهمة معالجة جديدة لملف `failed` فوق `storedBytes` بلا إعادة رفع |
 | `getUserQuotaSummary` | catalogs | حساب المستخدم والمتبقي من الحصة الشهرية وحصة الملفات النشطة |
-| `claimAndProcessPendingCatalogTask` | catalogs | سحب مهمة `pending` ومعالجتها مؤقتًا (`uploaded` ثم `processing`) وفق D-059 |
+| `claimAndProcessPendingCatalogTask` | catalogs | سحب مهمة `pending` وتشغيل خط المعالجة الكامل F05 وتحديث الحالة والخطأ |
 | `createCatalogStorage` | catalogs | عميل تخزين S3/MinIO (AWS SigV4) عبر إعدادات البيئة |
 | `catalogWorker` | catalogs (`workers/catalog-worker.ts`) | عامل الطابور الخلفي بآلية poll (2–4 عمال) لتشغيل مهام `ProcessingTask` |
+| `listPublicCatalogs` | catalogs | جلب قائمة الكتالوجات المكتملة النشطة وآخر 3 كتالوجات محدّثة للعامة |
+| `countPartsByFamily` | parts | حساب عدد القطع الحقيقية لكل عائلة من `PART_FAMILIES` للرئيسية |
+| `recordSearchStat` | parts | زيادة عدّاد `SearchStat` اليومي عند تنفيذ بحث فعلي (يشمل الزوار) |
+| `getSearchFilterOptions` | parts | جلب القيم الفعلية للفلاتر (الموديلات، الأنواع، الموردون، الملفات) |
+| `searchIndexedParts` | search | تنفيذ شرط البحث المفهرس (تجذيع عربي `to_tsvector('arabic')` + بحث جزئي `pg_trgm`) |
 
 ## مكوّنات الواجهة
 
@@ -111,6 +121,10 @@
 | `QuotaSummaryCard` | بطاقة عرض الحصص المتبقية والمستخدمة (الشهرية والنشطة) في صفحة الرفع |
 | `UploadDropzone` | منطقة سحب واختيار ملف كتالوج واحد مع عرض الأخطاء والتكرار |
 | `MyFilesTable` | جدول ملفات التاجر وحالاتها الأربع وإجراءاتها في `/my-files` |
+| `SearchFiltersPanel` | لوحة الفلاتر المتعددة في `/search` (موديل، نوع، ملف، مورد متعدد، ونطاق السعر للتاجر فقط) |
+| `PartsSearchTable` | جدول عرض القطع في `/search` مع إخفاء السعر للزائر ودمج `PriceCell` و`CartButton` |
+| `PublicCatalogsTable` | جدول الكتالوجات العامة في `/catalogs` مع التوجيه إلى `/search?file=<id>` |
+| `HomeOverview` | واجهة الرئيسية: شريط البحث و4 إحصائيات و7 وجهات وآخر 3 كتالوجات و6 عائلات |
 
 ## المكتبات والأدوات المعتمدة
 
@@ -134,6 +148,10 @@
 | `Vitest` | اختبارات الوحدة والتكامل — D-023 |
 | `Playwright` | اختبارات e2e — D-023 |
 | `Tesseract` | محرك OCR محلي (المرحلة الأولى) — D-022 |
+| `exceljs` | قراءة ملفات Excel `.xlsx` محليًا — D-007/D-009/D-085 |
+| `jszip` | فك أرشيف OOXML لقراءة `.docx` و`.xlsx` محليًا — D-007/D-085 |
+| `fast-xml-parser` | تحليل XML لجداول Word وفك دمج الخلايا محليًا — D-007/D-085 |
+| `pdfjs-dist` | استخراج طبقة نص PDF صفحةً بصفحة بالإحداثيات محليًا — D-007/D-085 |
 | `PostgreSQL` | قاعدة البيانات العلائقية: المخطط والهجرات والطابور — D-002/D-003 |
 | `pg_trgm` | امتداد PostgreSQL للبحث الجزئي — D-002 |
 | `IBM Plex Sans Arabic` | خط الواجهة العربية — `10-design-reference` |

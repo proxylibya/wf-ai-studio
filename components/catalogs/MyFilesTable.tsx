@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { formatCatalogDate, formatCatalogSize } from '../../lib/format-catalog';
+import { filterAndSortCatalogRows, formatCatalogDate, formatCatalogSize } from '../../lib/format-catalog';
 import type { PageSizeOption } from '../../shared/constants';
 import type { CatalogItemDto } from '../../shared/contracts/index';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
@@ -18,16 +18,6 @@ export interface MyFilesTableProps {
 }
 
 type SortKey = 'originalFilename' | 'supplierName' | 'status' | 'partsCount' | 'fileSizeBytes' | 'uploadedAt';
-
-function sortItems(items: CatalogItemDto[], key: SortKey, dir: 'asc' | 'desc'): CatalogItemDto[] {
-  const factor = dir === 'asc' ? 1 : -1;
-  return [...items].sort((a, b) => {
-    const valA = a[key] ?? '';
-    const valB = b[key] ?? '';
-    if (typeof valA === 'number' && typeof valB === 'number') return (valA - valB) * factor;
-    return String(valA).localeCompare(String(valB), 'ar') * factor;
-  });
-}
 
 function buildColumns(opts: {
   busyId: string | null;
@@ -58,11 +48,7 @@ export function MyFilesTable({ items, loading, busyId, onDelete, onRetry }: MyFi
   const [pageSize, setPageSize] = useState<PageSizeOption>(20);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const filtered = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const matched = q ? items.filter((item) => item.originalFilename.toLowerCase().includes(q) || (item.supplierName ?? '').toLowerCase().includes(q)) : items;
-    return sortItems(matched, sortKey, sortDir);
-  }, [items, searchQuery, sortKey, sortDir]);
+  const filtered = useMemo(() => filterAndSortCatalogRows(items, searchQuery, sortKey, sortDir), [items, searchQuery, sortKey, sortDir]);
 
   const columns = buildColumns({ busyId, confirmDeleteId, setConfirmDeleteId, onDelete, onRetry });
   const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);

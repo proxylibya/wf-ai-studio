@@ -21,6 +21,7 @@ export {
   countCatalogs,
   getUserQuotaSummary,
   listMyCatalogs,
+  listPublicCatalogs,
   retryMyCatalog,
   softDeleteMyCatalog,
   uploadCatalog,
@@ -30,5 +31,9 @@ export {
   type UploadCatalogInput,
   type UploadCatalogResult,
 } from './service/catalog-service';
+export {
+  runCatalogExtractionPipeline,
+  type ExtractionRunnerOptions,
+} from './service/extraction-pipeline';
 
 export const CATALOGS_MODULE_READY = true;

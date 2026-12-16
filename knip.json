@@ -1,13 +1,25 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "ignore": ["hooks/use-mobile.ts", "lib/utils.ts", "postcss.config.mjs"],
-  "entry": ["app/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"],
+  "entry": [
+    "app/**/*.{ts,tsx}",
+    "tests/**/*.{ts,tsx}",
+    "tests/node/*.ts",
+    "workers/*.ts",
+    "scripts/*.{ts,mjs}",
+    "modules/*/index.ts"
+  ],
   "project": [
     "app/**/*.{ts,tsx}",
+    "components/**/*.{ts,tsx}",
     "hooks/**/*.{ts,tsx}",
     "lib/**/*.{ts,tsx}",
+    "modules/**/*.ts",
+    "workers/**/*.ts",
+    "db/**/*.ts",
     "shared/**/*.ts",
-    "tests/**/*.{ts,tsx}"
+    "tests/**/*.{ts,tsx}",
+    "scripts/*.{ts,mjs}"
   ],
   "ignoreDependencies": [
     "tailwindcss",
@@ -19,7 +31,6 @@
     "class-variance-authority",
     "clsx",
     "tailwind-merge",
-    "lucide-react",
     "motion",
     "tsx"
   ]

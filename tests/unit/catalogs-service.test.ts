@@ -80,6 +80,52 @@ function attachReadSpies(repo: CatalogRepository) {
   });
 }
 
+function attachTaskWriteSpies(repo: CatalogRepository) {
+  vi.spyOn(repo, 'claimNextPendingTask').mockImplementation(async () => {
+    const t = [...state.tasks.values()].find((row) => row.status === 'pending');
+    if (!t) return null;
+    const running = { ...t, status: 'running' as const };
+    state.tasks.set(t.id, running);
+    return running;
+  });
+  vi.spyOn(repo, 'findById').mockImplementation(async (id) => {
+    const c = state.catalogs.get(id);
+    return c && c.deletedAt === null ? c : null;
+  });
+  vi.spyOn(repo, 'markCatalogProcessing').mockImplementation(async (catId) => {
+    const c = state.catalogs.get(catId);
+    if (c) state.catalogs.set(catId, { ...c, status: 'processing' });
+  });
+  vi.spyOn(repo, 'completeExtractionTask').mockImplementation(async (taskId, catId, meta) => {
+    const t = state.tasks.get(taskId);
+    if (t) state.tasks.set(taskId, { ...t, status: 'succeeded' });
+    const c = state.catalogs.get(catId);
+    if (c) {
+      state.catalogs.set(catId, {
+        ...c,
+        status: 'completed',
+        supplierId: meta.supplierId,
+        issuedAt: meta.issuedAt,
+        firstPageMetadataIncomplete: meta.firstPageMetadataIncomplete,
+        processingError: null,
+      });
+    }
+  });
+  vi.spyOn(repo, 'markTaskFailed').mockImplementation(async (taskId, catId, msg, incomplete) => {
+    const t = state.tasks.get(taskId);
+    if (t) state.tasks.set(taskId, { ...t, status: 'failed' });
+    const c = state.catalogs.get(catId);
+    if (c) {
+      state.catalogs.set(catId, {
+        ...c,
+        status: 'failed',
+        processingError: msg,
+        firstPageMetadataIncomplete: incomplete ?? c.firstPageMetadataIncomplete,
+      });
+    }
+  });
+}
+
 function attachWriteSpies(repo: CatalogRepository) {
   vi.spyOn(repo, 'insertCatalogWithTask').mockImplementation(async (input) => {
     const now = new Date();
@@ -111,19 +157,7 @@ function attachWriteSpies(repo: CatalogRepository) {
     state.tasks.set(task.id, task);
     return task;
   });
-  vi.spyOn(repo, 'claimNextPendingTask').mockImplementation(async () => {
-    const t = [...state.tasks.values()].find((row) => row.status === 'pending');
-    if (!t) return null;
-    const running = { ...t, status: 'running' as const };
-    state.tasks.set(t.id, running);
-    return running;
-  });
-  vi.spyOn(repo, 'completeStubTask').mockImplementation(async (taskId, catId) => {
-    const t = state.tasks.get(taskId);
-    if (t) state.tasks.set(taskId, { ...t, status: 'succeeded' });
-    const c = state.catalogs.get(catId);
-    if (c) state.catalogs.set(catId, { ...c, status: 'processing' });
-  });
+  attachTaskWriteSpies(repo);
 }
 
 function makeMockRepo(): CatalogRepository {
@@ -140,15 +174,17 @@ beforeEach(() => {
   state.storedObjects.clear();
 });
 
-describe('catalogs F04 & F10 service rules', () => {
-  it('uploads golden fixtures, rejects duplicates with original date, and transitions to processing', async () => {
+describe('catalogs F04, F05 & F10 service rules', () => {
+  it('uploads golden fixtures, rejects duplicates with original date, and completes F05 extraction', async () => {
     const repo = makeMockRepo();
     const storage = makeMockStorage();
     const bytes = new Uint8Array(fs.readFileSync(path.join(process.cwd(), 'tests/fixtures/golden/catalog-sample.xlsx')));
     const first = await uploadCatalog({ userId: 'u1', filename: 'catalog-sample.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', bytes }, { repo, storage });
     expect(first.ok).toBe(true);
     if (first.ok) {
-      expect(first.catalog.status).toBe('processing');
+      expect(first.catalog.status).toBe('completed');
+      expect(first.catalog.supplierName).toBe('النور لقطع الغيار');
+      expect(first.catalog.partsCount).toBe(2);
       expect(first.quota.monthlyUsed).toBe(1);
       expect(first.quota.activeUsed).toBe(1);
     }
@@ -188,7 +224,7 @@ describe('catalogs F04 & F10 service rules', () => {
     if (failedCat) state.catalogs.set(failedCat.id, { ...failedCat, status: 'failed', processingError: 'خطأ اختبار' });
     const retried = await retryMyCatalog(reupload.catalog.id, 'u1', { repo, storage });
     expect(retried.ok).toBe(true);
-    if (retried.ok) expect(retried.data.catalog.status).toBe('processing');
+    if (retried.ok) expect(retried.data.catalog.status).toBe('completed');
 
     const listed = await listMyCatalogs('u1', repo);
     expect(listed.items).toHaveLength(1);

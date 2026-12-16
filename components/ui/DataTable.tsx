@@ -29,6 +29,8 @@ export interface DataTableProps<T> {
   totalCount: number;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: PageSizeOption) => void;
+  toolbarExtra?: ReactNode;
+  aboveTable?: ReactNode;
   emptyState: ReactNode;
 }
 
@@ -96,19 +98,25 @@ function TableBody<T>({ rows, rowKey, columns, loading, emptyState }: { rows: T[
 export function DataTable<T>(props: DataTableProps<T>) {
   return (
     <div className="space-y-4">
-      {props.onSearchChange ? (
-        <div className="relative max-w-sm">
-          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-          <input
-            type="search"
-            value={props.searchQuery ?? ''}
-            onChange={(e) => props.onSearchChange?.(e.target.value)}
-            placeholder={props.searchPlaceholder ?? 'ابحث...'}
-            aria-label={props.searchPlaceholder ?? 'ابحث...'}
-            className="w-full rounded-lg border border-slate-200 bg-white py-2 ps-9 pe-3 text-sm text-slate-900 outline-none focus:border-[#C23B00] dark:border-[#2a3038] dark:bg-[#1b1f24] dark:text-slate-100 dark:focus:border-[#FF8B00]"
-          />
+      {(props.onSearchChange || props.toolbarExtra) ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {props.onSearchChange ? (
+            <div className="relative min-w-[240px] flex-1 sm:max-w-md">
+              <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <input
+                type="search"
+                value={props.searchQuery ?? ''}
+                onChange={(e) => props.onSearchChange?.(e.target.value)}
+                placeholder={props.searchPlaceholder ?? 'ابحث...'}
+                aria-label={props.searchPlaceholder ?? 'ابحث...'}
+                className="w-full rounded-lg border border-slate-200 bg-white py-2 ps-9 pe-3 text-sm text-slate-900 outline-none focus:border-[#C23B00] dark:border-[#2a3038] dark:bg-[#1b1f24] dark:text-slate-100 dark:focus:border-[#FF8B00]"
+              />
+            </div>
+          ) : <div />}
+          {props.toolbarExtra}
         </div>
       ) : null}
+      {props.aboveTable}
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-[#2a3038] dark:bg-[#1b1f24]">
         <table className="w-full border-collapse text-sm">
           <TableHead columns={props.columns} sortDir={props.sortDir ?? 'desc'} {...(props.sortKey ? { sortKey: props.sortKey } : {})} {...(props.onSortChange ? { onSortChange: props.onSortChange } : {})} />

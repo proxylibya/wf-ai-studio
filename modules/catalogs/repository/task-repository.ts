@@ -3,12 +3,19 @@ import { getDb } from '../../../db/client';
 import { catalogs, processingTasks } from '../../../db/schema/index';
 import {
   claimMemoryPendingTask,
-  completeMemoryStubTask,
+  completeMemoryExtractionTask,
   failMemoryTask,
   hasMemoryActiveTask,
+  markMemoryCatalogProcessing,
   scheduleMemoryRetry,
   type ProcessingTaskRecord,
 } from './catalog-memory-store';
+
+export interface ExtractionCompletionMeta {
+  supplierId: string | null;
+  issuedAt: Date | null;
+  firstPageMetadataIncomplete: boolean;
+}
 
 export class ProcessingTaskRepository {
   async hasActiveTask(catalogId: string): Promise<boolean> {
@@ -90,7 +97,24 @@ export class ProcessingTaskRepository {
     }
   }
 
-  async completeStubTask(taskId: string, catalogId: string): Promise<void> {
+  async markCatalogProcessing(catalogId: string): Promise<void> {
+    const now = new Date();
+    try {
+      const db = getDb();
+      await db
+        .update(catalogs)
+        .set({ status: 'processing', updatedAt: now })
+        .where(and(eq(catalogs.id, catalogId), isNull(catalogs.deletedAt)));
+    } catch {
+      markMemoryCatalogProcessing(catalogId);
+    }
+  }
+
+  async completeExtractionTask(
+    taskId: string,
+    catalogId: string,
+    meta: ExtractionCompletionMeta,
+  ): Promise<void> {
     const now = new Date();
     try {
       const db = getDb();
@@ -101,15 +125,27 @@ export class ProcessingTaskRepository {
           .where(eq(processingTasks.id, taskId));
         await tx
           .update(catalogs)
-          .set({ status: 'processing', updatedAt: now })
+          .set({
+            status: 'completed',
+            supplierId: meta.supplierId,
+            issuedAt: meta.issuedAt,
+            firstPageMetadataIncomplete: meta.firstPageMetadataIncomplete,
+            processingError: null,
+            updatedAt: now,
+          })
           .where(and(eq(catalogs.id, catalogId), isNull(catalogs.deletedAt)));
       });
     } catch {
-      completeMemoryStubTask(taskId, catalogId);
+      completeMemoryExtractionTask(taskId, catalogId, meta);
     }
   }
 
-  async markTaskFailed(taskId: string, catalogId: string, errorMessage: string): Promise<void> {
+  async markTaskFailed(
+    taskId: string,
+    catalogId: string,
+    errorMessage: string,
+    firstPageMetadataIncomplete?: boolean,
+  ): Promise<void> {
     const now = new Date();
     try {
       const db = getDb();
@@ -120,11 +156,16 @@ export class ProcessingTaskRepository {
           .where(eq(processingTasks.id, taskId));
         await tx
           .update(catalogs)
-          .set({ status: 'failed', processingError: errorMessage, updatedAt: now })
+          .set({
+            status: 'failed',
+            processingError: errorMessage,
+            ...(firstPageMetadataIncomplete !== undefined ? { firstPageMetadataIncomplete } : {}),
+            updatedAt: now,
+          })
           .where(and(eq(catalogs.id, catalogId), isNull(catalogs.deletedAt)));
       });
     } catch {
-      failMemoryTask(taskId, catalogId, errorMessage);
+      failMemoryTask(taskId, catalogId, errorMessage, firstPageMetadataIncomplete);
     }
   }
 }

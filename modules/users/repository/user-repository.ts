@@ -1,4 +1,4 @@
-import { count, eq } from 'drizzle-orm';
+import { and, count, eq, isNull } from 'drizzle-orm';
 import crypto from 'node:crypto';
 import { getDb } from '../../../db/client';
 import { users } from '../../../db/schema/index';
@@ -112,10 +112,19 @@ export class UserRepository {
   async countAll(): Promise<number> {
     try {
       const db = getDb();
-      const rows = await db.select({ total: count() }).from(users);
+      const rows = await db
+        .select({ total: count() })
+        .from(users)
+        .where(and(eq(users.role, 'merchant'), eq(users.status, 'active'), isNull(users.deletedAt)));
       return rows[0]?.total ?? 0;
     } catch {
-      return memoryUsersById.size;
+      let total = 0;
+      for (const user of memoryUsersById.values()) {
+        if (user.role === 'merchant' && user.status === 'active' && user.deletedAt === null) {
+          total += 1;
+        }
+      }
+      return total;
     }
   }
 

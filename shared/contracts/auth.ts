@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { USER_ROLES } from '../constants';
 
-export const AuthUserSummarySchema = z.object({
+const AuthUserSummarySchema = z.object({
   id: z.string(),
   fullName: z.string(),
   phone: z.string(),
@@ -12,7 +12,7 @@ export const AuthUserSummarySchema = z.object({
 
 export type AuthUserSummary = z.infer<typeof AuthUserSummarySchema>;
 
-export const OtpSettingsSchema = z.object({
+const OtpSettingsSchema = z.object({
   smsEnabled: z.boolean(),
   signupOtpRequired: z.boolean(),
   passwordResetOtpRequired: z.boolean(),

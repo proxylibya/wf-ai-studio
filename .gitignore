@@ -2,6 +2,10 @@ node_modules/
 .next/
 coverage/
 .aistudio/
+.vercel/
+*.tsbuildinfo
+playwright-report/
+test-results/
 .DS_Store
 *.log
 .env*

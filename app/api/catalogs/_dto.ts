@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireMerchantSession } from '../../../modules/auth/index';
 import type { CatalogRecord } from '../../../modules/catalogs/index';
-import { CatalogIdParamsSchema, type CatalogItemDto } from '../../../shared/contracts/index';
+import {
+  CatalogIdParamsSchema,
+  type CatalogItemDto,
+  type PublicCatalogItemDto,
+} from '../../../shared/contracts/index';
 import { createApiError } from '../../../shared/errors';
 import { jsonErr } from '../auth/_helpers';
 
@@ -18,6 +22,19 @@ export function toCatalogItemDto(row: CatalogRecord): CatalogItemDto {
     firstPageMetadataIncomplete: row.firstPageMetadataIncomplete,
     uploadedAt: row.uploadedAt.toISOString(),
     processingError: row.processingError,
+  };
+}
+
+export function toPublicCatalogDto(row: CatalogRecord): PublicCatalogItemDto {
+  return {
+    id: row.id,
+    originalFilename: row.originalFilename,
+    fileType: row.fileType,
+    supplierName: row.supplierName,
+    partsCount: row.partsCount,
+    issuedAt: row.issuedAt ? row.issuedAt.toISOString() : null,
+    uploadedAt: row.uploadedAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
   };
 }
 

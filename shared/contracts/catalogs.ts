@@ -5,7 +5,7 @@ import { ApiErrorSchema } from '../errors';
 export const CatalogFileTypeSchema = z.enum(['Excel', 'PDF', 'Word']);
 export type CatalogFileTypeDto = z.infer<typeof CatalogFileTypeSchema>;
 
-export const QuotaSummarySchema = z.object({
+const QuotaSummarySchema = z.object({
   monthlyUsed: z.number().int().nonnegative(),
   monthlyLimit: z.number().int().positive(),
   monthlyRemaining: z.number().int().nonnegative(),
@@ -15,7 +15,7 @@ export const QuotaSummarySchema = z.object({
 });
 export type QuotaSummaryDto = z.infer<typeof QuotaSummarySchema>;
 
-export const CatalogItemSchema = z.object({
+const CatalogItemSchema = z.object({
   id: z.string().uuid(),
   originalFilename: z.string(),
   fileType: CatalogFileTypeSchema,
@@ -30,26 +30,26 @@ export const CatalogItemSchema = z.object({
 });
 export type CatalogItemDto = z.infer<typeof CatalogItemSchema>;
 
-export const DuplicateCatalogInfoSchema = z.object({
+const DuplicateCatalogInfoSchema = z.object({
   id: z.string().uuid(),
   originalFilename: z.string(),
   uploadedAt: z.string(),
 });
 export type DuplicateCatalogInfoDto = z.infer<typeof DuplicateCatalogInfoSchema>;
 
-export const CatalogListResponseSchema = z.object({
+const CatalogListResponseSchema = z.object({
   items: z.array(CatalogItemSchema),
   quota: QuotaSummarySchema,
 });
 export type CatalogListResponse = z.infer<typeof CatalogListResponseSchema>;
 
-export const UploadCatalogSuccessSchema = z.object({
+const UploadCatalogSuccessSchema = z.object({
   catalog: CatalogItemSchema,
   quota: QuotaSummarySchema,
 });
 export type UploadCatalogSuccess = z.infer<typeof UploadCatalogSuccessSchema>;
 
-export const UploadDuplicateErrorResponseSchema = z.object({
+const UploadDuplicateErrorResponseSchema = z.object({
   ok: z.literal(false),
   error: ApiErrorSchema,
   duplicateOf: DuplicateCatalogInfoSchema.optional(),
@@ -60,13 +60,13 @@ export const CatalogIdParamsSchema = z.object({
   id: z.string().uuid(),
 });
 
-export const DeleteCatalogResponseSchema = z.object({
+const DeleteCatalogResponseSchema = z.object({
   id: z.string().uuid(),
   quota: QuotaSummarySchema,
 });
 export type DeleteCatalogResponse = z.infer<typeof DeleteCatalogResponseSchema>;
 
-export const RetryCatalogResponseSchema = z.object({
+const RetryCatalogResponseSchema = z.object({
   catalog: CatalogItemSchema,
 });
 export type RetryCatalogResponse = z.infer<typeof RetryCatalogResponseSchema>;

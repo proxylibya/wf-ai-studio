@@ -19,11 +19,11 @@ describe('modular monolith 10-module structure', () => {
     expect(typeof uploadCatalog).toBe('function');
     expect(typeof checkQuota).toBe('function');
     expect(typeof computeFileHash).toBe('function');
-    expect(PARTS_MODULE_READY).toBe(false);
-    expect(SUPPLIERS_MODULE_READY).toBe(false);
+    expect(PARTS_MODULE_READY).toBe(true);
+    expect(SUPPLIERS_MODULE_READY).toBe(true);
     expect(BOOKMARKS_MODULE_READY).toBe(false);
     expect(SUPPORT_MODULE_READY).toBe(false);
-    expect(EXTRACT_MODULE_READY).toBe(false);
-    expect(SEARCH_MODULE_READY).toBe(false);
+    expect(EXTRACT_MODULE_READY).toBe(true);
+    expect(SEARCH_MODULE_READY).toBe(true);
   });
 });

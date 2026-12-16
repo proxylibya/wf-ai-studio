@@ -44,6 +44,17 @@ export type PartFamilyKey = (typeof PART_FAMILIES)[number]['key'];
 
 export const PRICE_RANK = ['نقدي', 'قطعة'] as const;
 
+export const TEXT_QUALITY_THRESHOLD = {
+  MIN_VALID_CHARS: 20,
+  MAX_GARBAGE_RATIO: 0.15,
+  MIN_VALID_RATIO: 0.65,
+} as const;
+
+export const EXTRACTION_LIMITS = {
+  MAX_PAGES: 1000,
+  MAX_ROWS: 50_000,
+} as const;
+
 export const LIBYAN_CITIES = [
   'طرابلس',
   'بنغازي',

@@ -1,4 +1,7 @@
 import crypto from 'node:crypto';
+import { countPartsByCatalogs } from '../../parts/index';
+import { unindexCatalog } from '../../search/index';
+import { getSupplierNames } from '../../suppliers/index';
 import { getQuotaOverrides } from '../../users/index';
 import { createApiError, type ApiError } from '../../../shared/errors';
 import { createLogger } from '../../../shared/logger';
@@ -17,6 +20,7 @@ import {
   type ProcessingTaskRecord,
 } from '../repository/catalog-repository';
 import { createCatalogStorage, type CatalogStorage } from '../repository/storage-repository';
+import { runCatalogExtractionPipeline, type ExtractionRunnerOptions } from './extraction-pipeline';
 
 const logger = createLogger('catalogs');
 
@@ -42,6 +46,27 @@ export type CatalogActionResult<T> = { ok: true; data: T } | { ok: false; error:
 export interface CatalogServiceDeps {
   repo?: CatalogRepository;
   storage?: CatalogStorage;
+  extraction?: ExtractionRunnerOptions;
+}
+
+async function enrichCatalogRecords(items: CatalogRecord[]): Promise<CatalogRecord[]> {
+  if (items.length === 0) return items;
+  const supplierIds = items.map((c) => c.supplierId).filter((id): id is string => id !== null);
+  const catalogIds = items.map((c) => c.id);
+  const [supplierNames, partsCounts] = await Promise.all([
+    getSupplierNames(supplierIds),
+    countPartsByCatalogs(catalogIds),
+  ]);
+  return items.map((item) => ({
+    ...item,
+    supplierName: item.supplierId ? (supplierNames.get(item.supplierId) ?? null) : null,
+    partsCount: partsCounts.get(item.id) ?? 0,
+  }));
+}
+
+async function enrichSingleCatalog(item: CatalogRecord): Promise<CatalogRecord> {
+  const enriched = await enrichCatalogRecords([item]);
+  return enriched[0] ?? item;
 }
 
 export async function getUserQuotaSummary(
@@ -78,7 +103,7 @@ async function storeAndQueueCatalog(
   extension: string,
   fileType: 'Excel' | 'PDF' | 'Word',
   fileHash: string,
-  deps: { repo: CatalogRepository; storage: CatalogStorage },
+  deps: { repo: CatalogRepository; storage: CatalogStorage; extraction?: ExtractionRunnerOptions },
 ): Promise<UploadCatalogResult> {
   const objectKey = `catalogs/${input.userId}/${crypto.randomUUID()}${extension}`;
   await deps.storage.putObject(objectKey, input.bytes, input.mimeType || 'application/octet-stream');
@@ -90,12 +115,12 @@ async function storeAndQueueCatalog(
     fileSizeBytes: input.bytes.byteLength,
     fileType,
   });
-  // S02 temporary stub transitions uploaded -> processing and halts until S03 extraction (D-059)
-  await claimAndProcessPendingCatalogTask(deps.repo, deps.storage);
-  const updatedCatalog = (await deps.repo.findByIdForUser(catalog.id, input.userId)) ?? catalog;
+  await claimAndProcessPendingCatalogTask(deps.repo, deps.storage, deps.extraction);
+  const rawCatalog = (await deps.repo.findByIdForUser(catalog.id, input.userId)) ?? catalog;
+  const enrichedCatalog = await enrichSingleCatalog(rawCatalog);
   const quota = await getUserQuotaSummary(input.userId, deps.repo);
   logger.info('Catalog uploaded and queued', { catalogId: catalog.id, fileType: catalog.fileType });
-  return { ok: true, catalog: updatedCatalog, task, quota };
+  return { ok: true, catalog: enrichedCatalog, task, quota };
 }
 
 export async function uploadCatalog(
@@ -125,17 +150,22 @@ export async function uploadCatalog(
       },
     };
   }
-  return storeAndQueueCatalog(input, validation.normalizedFilename, validation.extension, validation.fileType, fileHash, { repo, storage });
+  return storeAndQueueCatalog(input, validation.normalizedFilename, validation.extension, validation.fileType, fileHash, {
+    repo,
+    storage,
+    ...(deps.extraction ? { extraction: deps.extraction } : {}),
+  });
 }
 
 export async function listMyCatalogs(
   userId: string,
   repo: CatalogRepository = new CatalogRepository(),
 ): Promise<{ items: CatalogRecord[]; quota: QuotaSummary }> {
-  const [items, quota] = await Promise.all([
+  const [rawItems, quota] = await Promise.all([
     repo.listByUser(userId),
     getUserQuotaSummary(userId, repo),
   ]);
+  const items = await enrichCatalogRecords(rawItems);
   return { items, quota };
 }
 
@@ -148,6 +178,7 @@ export async function softDeleteMyCatalog(
   if (!deleted) {
     return { ok: false, error: createApiError('NOT_FOUND', 'الملف غير موجود أو لا تملك صلاحيته') };
   }
+  await unindexCatalog(deleted.id);
   const quota = await getUserQuotaSummary(userId, repo);
   logger.info('Catalog soft deleted', { catalogId });
   return { ok: true, data: { id: deleted.id, quota } };
@@ -184,24 +215,22 @@ export async function retryMyCatalog(
   if (!task) {
     return { ok: false, error: createApiError('CONFLICT', 'تعذر جدولة إعادة المحاولة للملف') };
   }
-  await claimAndProcessPendingCatalogTask(repo, storage);
+  await claimAndProcessPendingCatalogTask(repo, storage, deps.extraction);
   const refreshed = (await repo.findByIdForUser(catalog.id, userId)) ?? catalog;
-  return { ok: true, data: { catalog: refreshed, taskId: task.id } };
+  return { ok: true, data: { catalog: await enrichSingleCatalog(refreshed), taskId: task.id } };
 }
 
 export async function claimAndProcessPendingCatalogTask(
   repo: CatalogRepository = new CatalogRepository(),
   storage: CatalogStorage = createCatalogStorage(),
+  extraction?: ExtractionRunnerOptions,
 ): Promise<boolean> {
   const task = await repo.claimNextPendingTask();
   if (!task) return false;
   try {
-    void storage;
-    await repo.completeStubTask(task.id, task.catalogId);
+    await runCatalogExtractionPipeline(task, repo, storage, extraction);
     return true;
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'فشلت جدولة المعالجة المؤقتة';
-    await repo.markTaskFailed(task.id, task.catalogId, msg);
+  } catch {
     return false;
   }
 }
@@ -210,4 +239,12 @@ export async function countCatalogs(
   repo: CatalogRepository = new CatalogRepository(),
 ): Promise<number> {
   return repo.countAllActive();
+}
+
+export async function listPublicCatalogs(
+  limit?: number,
+  repo: CatalogRepository = new CatalogRepository(),
+): Promise<CatalogRecord[]> {
+  const rows = await repo.listCompletedActive(limit);
+  return enrichCatalogRecords(rows);
 }

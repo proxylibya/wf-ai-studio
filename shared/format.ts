@@ -7,3 +7,10 @@ export function formatFileSize(bytes: number): string {
   }
   return `${bytes} B`;
 }
+
+export function formatPriceDisplay(amount: string | null): string {
+  if (!amount) return 'بدون سعر';
+  const parsed = Number(amount);
+  if (!Number.isFinite(parsed) || parsed < 0) return 'بدون سعر';
+  return parsed.toFixed(3);
+}
