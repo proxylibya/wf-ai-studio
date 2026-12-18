@@ -2,10 +2,8 @@ import crypto from 'node:crypto';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { getDb } from '../../../db/client';
 import { catalogs } from '../../../db/schema/index';
-import { getMemoryCatalogsMap, type CatalogRecord } from './catalog-memory-store';
-import { toCatalogRecord } from './catalog-repository';
-
-const MANUAL_CATALOG_HASH = 'manual-admin-catalog';
+import { MANUAL_CATALOG_HASH, getMemoryCatalogsMap, type CatalogRecord } from './catalog-memory-store';
+import { softDeleteCatalogRow, toCatalogRecord } from './catalog-repository';
 
 function updateMemoryCatalog(
   id: string,
@@ -37,18 +35,7 @@ export class CatalogAdminRepository {
   }
 
   async softDeleteAny(id: string): Promise<CatalogRecord | null> {
-    const now = new Date();
-    try {
-      const db = getDb();
-      const rows = await db
-        .update(catalogs)
-        .set({ deletedAt: now, updatedAt: now })
-        .where(and(eq(catalogs.id, id), isNull(catalogs.deletedAt)))
-        .returning();
-      return rows[0] ? toCatalogRecord(rows[0]) : null;
-    } catch {
-      return updateMemoryCatalog(id, { deletedAt: now });
-    }
+    return softDeleteCatalogRow(id);
   }
 
   async updateAfterReprocess(

@@ -1,17 +1,57 @@
 import { BareLayout } from '../../components/layout/BareLayout';
-import { PlaceholderPage } from '../../components/layout/PlaceholderPage';
+import { LegalDocumentView, type LegalSection } from '../../components/layout/LegalDocumentView';
+
+const TERMS_SECTIONS: readonly LegalSection[] = [
+  {
+    heading: 'نطاق الخدمة',
+    paragraphs: [
+      'منصة وفر كتالوج بحث وعرض لقطع الغيار. ليست متجرا إلكترونيا ولا تقدم بيعا ولا شراء ولا دفعا، ولا تنشئ أي التزام تجاري بين المستخدمين.',
+    ],
+  },
+  {
+    heading: 'الحساب',
+    paragraphs: [
+      'التسجيل برقم هاتف ليبي (+218) فقط. أنت مسؤول عن سرية بيانات الدخول وعن كل نشاط يجري من حسابك.',
+    ],
+  },
+  {
+    heading: 'المحتوى المرفوع',
+    paragraphs: [
+      'يقر التاجر بأنه يملك حق رفع ملفات كتالوجاته، وأن بياناتها مسؤوليته. تعرض الأسعار للتجار المسجلين فقط كما وردت في ملف المورد، وليست عرض بيع ولا التزاما بسعر.',
+    ],
+  },
+  {
+    heading: 'سلة المشتريات',
+    paragraphs: [
+      'السلة قائمة حفظ شخصية للرجوع إلى القطع، بلا سعر وبلا كمية وبلا شراء، وبحد أقصى 99 قطعة. عند بلوغ الحد يظهر تنبيه «سلة المشتريات ممتلئة».',
+    ],
+  },
+  {
+    heading: 'الاستخدام الممنوع',
+    bullets: [
+      'محاولة الوصول غير المصرح به إلى المنصة أو بيانات المستخدمين.',
+      'رفع محتوى مخالف للقانون أو لا يملك التاجر حق نشره.',
+      'إساءة استخدام صفحة «اتصل بنا» أو محاولة تجاوز حدود الرفع والبحث.',
+    ],
+  },
+  {
+    heading: 'تعديل الشروط',
+    paragraphs: [
+      'قد تحدث هذه الشروط عند تغير الخدمة، ويعلم المستخدم بالتغييرات الجوهرية. استمرار الاستخدام بعد التحديث يعني الموافقة على النسخة السارية.',
+    ],
+  },
+  {
+    heading: 'التواصل',
+    paragraphs: [
+      'لأي استفسار عن الشروط استخدم صفحة «اتصل بنا».',
+    ],
+  },
+];
 
 export default function TermsPage() {
   return (
-    <BareLayout maxWidthClass="max-w-xl">
-      <PlaceholderPage
-        embedded
-        title="شروط الاستخدام"
-        description="شروط استخدام منصة وفر للبحث والفهرسة تتفعل في الشريحة S07."
-        scopeLabel="S07"
-        backHref="/"
-        backLabel="العودة إلى الرئيسية"
-      />
+    <BareLayout maxWidthClass="max-w-2xl">
+      <LegalDocumentView title="شروط الاستخدام" sections={TERMS_SECTIONS} />
     </BareLayout>
   );
 }

@@ -74,7 +74,7 @@ function FilterToolbarControls({ open, totalCount, onToggle }: { open: boolean; 
 function SearchEmptyState({ onReset }: { onReset: () => void }) {
   return (
     <div className="space-y-3">
-      <p className="text-sm text-slate-600 dark:text-slate-400">لا توجد قطع مطابقة لبحثك حاليًا.</p>
+      <p className="text-sm text-slate-600 dark:text-slate-400">لا توجد قطع مطابقة لبحثك حاليا.</p>
       <div className="flex items-center justify-center gap-3">
         <button type="button" onClick={onReset} className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#2a3038] dark:text-slate-200">عرض كل القطع</button>
         <Link href="/catalogs" className="text-xs font-semibold text-[#C23B00] hover:underline dark:text-[#FF8B00]">تصفح الكتالوج</Link>

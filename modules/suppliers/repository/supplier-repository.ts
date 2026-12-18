@@ -6,6 +6,7 @@ import {
   listMemoryAdminSuppliers,
   memorySuppliers,
   mergeMemorySuppliers,
+  sortAndPaginateSuppliers,
   upsertMemorySupplier,
   type AdminSupplierRow,
   type SupplierRecord,
@@ -108,15 +109,7 @@ export class SupplierRepository {
           catalogsCount: catMap.get(s.id) ?? 0,
           partsCount: partMap.get(s.id) ?? 0,
         }));
-      const factor = query.dir === 'asc' ? 1 : -1;
-      filtered.sort((a, b) => {
-        if (query.sort === 'name') return a.name.localeCompare(b.name, 'ar') * factor;
-        if (query.sort === 'catalogsCount') return (a.catalogsCount - b.catalogsCount) * factor;
-        if (query.sort === 'partsCount') return (a.partsCount - b.partsCount) * factor;
-        return (a.createdAt.getTime() - b.createdAt.getTime()) * factor;
-      });
-      const offset = (query.page - 1) * query.pageSize;
-      return { items: filtered.slice(offset, offset + query.pageSize), totalCount: filtered.length };
+      return sortAndPaginateSuppliers(filtered, query);
     } catch {
       return listMemoryAdminSuppliers(query);
     }

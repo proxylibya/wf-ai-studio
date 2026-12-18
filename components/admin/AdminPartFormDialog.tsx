@@ -115,7 +115,7 @@ export function AdminPartFormDialog({ part, suppliers, catalogs, onClose, onSave
         <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-bold">{part ? 'تعديل القطعة' : 'إضافة قطعة يدوية'}</h2><button type="button" onClick={onClose} aria-label="إغلاق" className="rounded-lg p-1 hover:bg-slate-100 dark:hover:bg-[#252b33]"><X className="h-4 w-4" /></button></div>
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
           {errorMsg ? <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">{errorMsg}</p> : null}
-          {suppliers.length === 0 ? <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">لا يوجد موردون نشطون بعد؛ ارفع كتالوجًا أولًا لتسجيل مورد.</p> : null}
+          {suppliers.length === 0 ? <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">لا يوجد موردون نشطون بعد؛ ارفع كتالوجا أولا لتسجيل مورد.</p> : null}
           <PartMetaInputs state={state} suppliers={suppliers} catalogs={catalogs} isEdit={Boolean(part)} onPatch={patch} />
           <PartDetailInputs state={state} onPatch={patch} />
           <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={onClose} className="h-9 rounded-lg border border-slate-300 px-4 text-sm dark:border-[#2e353e]">إلغاء</button><button type="submit" disabled={saving || suppliers.length === 0} className="h-9 rounded-lg bg-[#C23B00] px-4 text-sm font-semibold text-white hover:bg-[#a83300] disabled:opacity-50 dark:bg-[#D9480F]">{saving ? 'جار الحفظ...' : 'حفظ'}</button></div>

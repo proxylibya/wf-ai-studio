@@ -38,7 +38,7 @@ async function submitContactPayload(
     }
     callbacks.onSuccess(res.data.message);
   } catch {
-    callbacks.onError('تعذر إرسال رسالتك حاليًا، يرجى المحاولة لاحقا');
+    callbacks.onError('تعذر إرسال رسالتك حاليا، يرجى المحاولة لاحقا');
   }
 }
 

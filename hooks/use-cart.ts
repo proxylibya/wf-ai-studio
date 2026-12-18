@@ -51,7 +51,7 @@ async function loadCartIntoState(
     }
     setState((prev) => ({ ...prev, items: res.data.items, partIds: res.data.partIds, count: res.data.count, loading: false, authRequired: false, cartFullAlert: res.data.count >= LIMITS.CART_MAX }));
   } catch {
-    if (isActive()) setState((prev) => ({ ...prev, loading: false, errorMsg: 'تعذر تحميل سلة المشتريات حاليًا' }));
+    if (isActive()) setState((prev) => ({ ...prev, loading: false, errorMsg: 'تعذر تحميل سلة المشتريات حاليا' }));
   }
 }
 
@@ -85,7 +85,7 @@ export function useCart(mode: boolean | 'check-session' = true) {
         cartFullAlert: res.data.count >= LIMITS.CART_MAX,
       }));
     } catch {
-      setState((prev) => ({ ...prev, busyPartId: null, errorMsg: 'تعذر تحديث سلة المشتريات حاليًا' }));
+      setState((prev) => ({ ...prev, busyPartId: null, errorMsg: 'تعذر تحديث سلة المشتريات حاليا' }));
     }
   }, []);
 

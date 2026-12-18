@@ -168,12 +168,25 @@ export const AdminPartPayloadSchema = z.object({
 });
 export type AdminPartPayload = z.infer<typeof AdminPartPayloadSchema>;
 
+const LIBYAN_E164_REGEX = /^\+218[1-9]\d{7,8}$/;
+const isLibyanPhone = (val: string) => LIBYAN_E164_REGEX.test(val.replace(/[\s()-]+/g, '').trim());
+
 export const AdminPlatformSettingsSchema = z.object({
   smsEnabled: z.boolean(),
   signupOtpRequired: z.boolean(),
   passwordResetOtpRequired: z.boolean(),
-  contactPhone: z.string().trim().min(5).max(40),
-  contactWhatsapp: z.string().trim().min(5).max(40),
+  contactPhone: z
+    .string()
+    .trim()
+    .min(5)
+    .max(40)
+    .refine(isLibyanPhone, 'هاتف التواصل يجب أن يكون ليبيا بصيغة +218'),
+  contactWhatsapp: z
+    .string()
+    .trim()
+    .min(5)
+    .max(40)
+    .refine(isLibyanPhone, 'واتساب التواصل يجب أن يكون ليبيا بصيغة +218'),
   contactAddress: z.string().trim().min(3).max(200),
   contactHours: z.string().trim().min(3).max(200),
 });

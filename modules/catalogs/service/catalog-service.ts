@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { removeBookmarksByCatalog } from '../../bookmarks/index';
 import { countPartsByCatalogs } from '../../parts/index';
 import { unindexCatalog } from '../../search/index';
 import { getSupplierNames } from '../../suppliers/index';
@@ -142,7 +143,7 @@ export async function uploadCatalog(
   if (existing) {
     return {
       ok: false,
-      error: createApiError('DUPLICATE_CATALOG', `هذا الملف موجود، رُفع بتاريخ ${formatTripoliDate(existing.uploadedAt)}`),
+      error: createApiError('DUPLICATE_CATALOG', `هذا الملف موجود، رفع بتاريخ ${formatTripoliDate(existing.uploadedAt)}`),
       duplicateOf: {
         id: existing.id,
         originalFilename: existing.originalFilename,
@@ -179,6 +180,7 @@ export async function softDeleteMyCatalog(
     return { ok: false, error: createApiError('NOT_FOUND', 'الملف غير موجود أو لا تملك صلاحيته') };
   }
   await unindexCatalog(deleted.id);
+  await removeBookmarksByCatalog(deleted.id);
   const quota = await getUserQuotaSummary(userId, repo);
   logger.info('Catalog soft deleted', { catalogId });
   return { ok: true, data: { id: deleted.id, quota } };

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BookOpen, ChevronsLeft, ChevronsRight, FolderOpen, Home, Search, ShoppingCart, Upload, User, X } from 'lucide-react';
-import { resolveNavHref, SIDEBAR_NAV_ITEMS, type SidebarNavItem } from './nav-items';
+import { FOOTER_LINKS, resolveNavHref, SIDEBAR_NAV_ITEMS, type SidebarNavItem } from './nav-items';
 
 export interface AppSidebarProps {
   isAuthenticated: boolean;
@@ -53,6 +53,20 @@ function SidebarLinks({ pathname, isAuthenticated, collapsed, onNavigate }: { pa
   );
 }
 
+function DrawerFooterLinks({ onNavigate }: { onNavigate: () => void }) {
+  return (
+    <div className="border-t border-slate-200 p-3 dark:border-[#2a3038]">
+      <nav aria-label="روابط المنصة" className="grid grid-cols-2 gap-2 text-xs">
+        {FOOTER_LINKS.map((link) => (
+          <Link key={link.href} href={link.href} onClick={onNavigate} className="rounded px-2 py-1.5 text-slate-600 transition-colors hover:bg-slate-100 hover:text-[#C23B00] dark:text-slate-300 dark:hover:bg-[#252b33] dark:hover:text-[#FF8B00]">
+            {link.label}
+          </Link>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
 function MobileSidebarDrawer({ pathname, isAuthenticated, mobileOpen, onCloseMobile }: { pathname: string; isAuthenticated: boolean; mobileOpen: boolean; onCloseMobile: () => void }) {
   if (!mobileOpen) return null;
   return (
@@ -66,6 +80,7 @@ function MobileSidebarDrawer({ pathname, isAuthenticated, mobileOpen, onCloseMob
           </button>
         </div>
         <SidebarLinks pathname={pathname} isAuthenticated={isAuthenticated} collapsed={false} onNavigate={onCloseMobile} />
+        <DrawerFooterLinks onNavigate={onCloseMobile} />
       </aside>
     </div>
   );

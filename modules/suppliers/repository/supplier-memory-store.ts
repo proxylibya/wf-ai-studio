@@ -53,6 +53,21 @@ export function upsertMemorySupplier(name: string): SupplierRecord {
   return created;
 }
 
+export function sortAndPaginateSuppliers(
+  rows: AdminSupplierRow[],
+  query: AdminListQuery,
+): { items: AdminSupplierRow[]; totalCount: number } {
+  const factor = query.dir === 'asc' ? 1 : -1;
+  rows.sort((a, b) => {
+    if (query.sort === 'name') return a.name.localeCompare(b.name, 'ar') * factor;
+    if (query.sort === 'catalogsCount') return (a.catalogsCount - b.catalogsCount) * factor;
+    if (query.sort === 'partsCount') return (a.partsCount - b.partsCount) * factor;
+    return (a.createdAt.getTime() - b.createdAt.getTime()) * factor;
+  });
+  const offset = (query.page - 1) * query.pageSize;
+  return { items: rows.slice(offset, offset + query.pageSize), totalCount: rows.length };
+}
+
 export function listMemoryAdminSuppliers(query: AdminListQuery): {
   items: AdminSupplierRow[];
   totalCount: number;
@@ -77,15 +92,7 @@ export function listMemoryAdminSuppliers(query: AdminListQuery): {
       catalogsCount: catCounts.get(s.id) ?? 0,
       partsCount: partCounts.get(s.id) ?? 0,
     }));
-  const factor = query.dir === 'asc' ? 1 : -1;
-  rows.sort((a, b) => {
-    if (query.sort === 'name') return a.name.localeCompare(b.name, 'ar') * factor;
-    if (query.sort === 'catalogsCount') return (a.catalogsCount - b.catalogsCount) * factor;
-    if (query.sort === 'partsCount') return (a.partsCount - b.partsCount) * factor;
-    return (a.createdAt.getTime() - b.createdAt.getTime()) * factor;
-  });
-  const offset = (query.page - 1) * query.pageSize;
-  return { items: rows.slice(offset, offset + query.pageSize), totalCount: rows.length };
+  return sortAndPaginateSuppliers(rows, query);
 }
 
 export function mergeMemorySuppliers(sourceId: string, targetId: string): boolean {

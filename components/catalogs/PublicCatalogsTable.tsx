@@ -71,7 +71,7 @@ export function PublicCatalogsTable({ items, loading }: PublicCatalogsTableProps
       totalCount={filtered.length}
       onPageChange={setPage}
       onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
-      emptyState={<p className="text-sm text-slate-600 dark:text-slate-400">لا توجد كتالوجات مكتملة متاحة للعرض حاليًا.</p>}
+      emptyState={<p className="text-sm text-slate-600 dark:text-slate-400">لا توجد كتالوجات مكتملة متاحة للعرض حاليا.</p>}
     />
   );
 }

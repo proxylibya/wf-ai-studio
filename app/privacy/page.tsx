@@ -1,17 +1,51 @@
 import { BareLayout } from '../../components/layout/BareLayout';
-import { PlaceholderPage } from '../../components/layout/PlaceholderPage';
+import { LegalDocumentView, type LegalSection } from '../../components/layout/LegalDocumentView';
+
+const PRIVACY_SECTIONS: readonly LegalSection[] = [
+  {
+    heading: 'ما هي المنصة',
+    paragraphs: [
+      'منصة وفر كتالوج لقطع الغيار لتجار ليبيا: بحث وعرض فقط، بلا بيع ولا شراء ولا دفع إلكتروني. تبني المنصة فهرسها من ملفات الكتالوج التي يرفعها التجار المسجلون.',
+    ],
+  },
+  {
+    heading: 'البيانات التي نعالجها',
+    bullets: [
+      'بيانات الحساب: رقم هاتف ليبي (+218)، والاسم والمدينة عند التسجيل، واسم المحل اختياريا.',
+      'ملفات الكتالوج التي يرفعها التاجر (Excel أو PDF أو Word حتى 100MB) والقطع المستخرجة منها.',
+      'رسائل نموذج «اتصل بنا» المرسلة إلى إدارة المنصة.',
+    ],
+  },
+  {
+    heading: 'الغرض من المعالجة',
+    paragraphs: [
+      'تستخدم البيانات لبناء كتالوج موحد للقطع والبحث فيه، وللرد على استفساراتك عبر صفحة «اتصل بنا». لا تستخدم البيانات للبيع ولا لمشاركتها لأغراض تسويقية.',
+    ],
+  },
+  {
+    heading: 'مدة الاحتفاظ',
+    paragraphs: [
+      'تحذف ملفات الكتالوج تلقائيا بعد 90 يوما من تاريخ رفعها، وتسحب قطعها من الفهرسة مع بقاء احتساب عدد مرات الرفع الشهرية وفق قواعد المنصة.',
+    ],
+  },
+  {
+    heading: 'حذف الملفات وإدارة الحساب',
+    paragraphs: [
+      'يمكنك حذف أي ملف كتالوج رفعته من صفحة «ملفاتي» في أي وقت. أما حذف الحساب نفسه فيتم منطقيا عبر التواصل مع إدارة المنصة من صفحة «اتصل بنا».',
+    ],
+  },
+  {
+    heading: 'التواصل',
+    paragraphs: [
+      'لأي سؤال حول الخصوصية أو بياناتك، يرجى استخدام صفحة «اتصل بنا».',
+    ],
+  },
+];
 
 export default function PrivacyPage() {
   return (
-    <BareLayout maxWidthClass="max-w-xl">
-      <PlaceholderPage
-        embedded
-        title="سياسة الخصوصية"
-        description="تفاصيل سياسة الخصوصية والاحتفاظ بالملفات لمدة 90 يوما من تاريخ الرفع تتفعل في الشريحة S07."
-        scopeLabel="S07"
-        backHref="/"
-        backLabel="العودة إلى الرئيسية"
-      />
+    <BareLayout maxWidthClass="max-w-2xl">
+      <LegalDocumentView title="سياسة الخصوصية" sections={PRIVACY_SECTIONS} />
     </BareLayout>
   );
 }

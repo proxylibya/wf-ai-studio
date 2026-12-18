@@ -24,7 +24,7 @@ export const convertLegacyOfficeFile: LegacyOfficeConverter = async ({ extension
   } catch (err: unknown) {
     const code = err instanceof Error && 'code' in err ? String(err.code) : '';
     if (code === 'ENOENT') {
-      throw new Error(`تحويل ملفات ${extension} القديمة يتطلب توفر LibreOffice محليًا على الخادم`);
+      throw new Error(`تحويل ملفات ${extension} القديمة يتطلب توفر LibreOffice محليا على الخادم`);
     }
     throw new Error(`تعذر تحويل الملف القديم (${extension}) لاستخراج بياناته`);
   } finally {

@@ -50,7 +50,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const before = await adminGetUserById(id);
   if (!before || before.deletedAt) return jsonErr(createApiError('NOT_FOUND', 'المستخدم غير موجود'));
   if (id === auth.admin.id && parsed.data.status === 'blocked') {
-    return jsonErr(createApiError('CONFLICT', 'لا يمكنك حظر حساب الإدارة النشط حاليًا'));
+    return jsonErr(createApiError('CONFLICT', 'لا يمكنك حظر حساب الإدارة النشط حاليا'));
   }
   await applyUserChanges(id, before, parsed.data);
   const after = (await adminGetUserById(id)) ?? before;
@@ -73,7 +73,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   if (!auth.ok) return auth.response;
   const { id } = await params;
   if (id === auth.admin.id) {
-    return jsonErr(createApiError('CONFLICT', 'لا يمكنك حذف حساب الإدارة النشط حاليًا'));
+    return jsonErr(createApiError('CONFLICT', 'لا يمكنك حذف حساب الإدارة النشط حاليا'));
   }
   const before = await adminGetUserById(id);
   if (!before || before.deletedAt) return jsonErr(createApiError('NOT_FOUND', 'المستخدم غير موجود'));

@@ -42,7 +42,7 @@ export function LibyanPhoneInput({ id, value, onChange, required = true, disable
         onChange={(e) => onChange(e.target.value)}
         placeholder="91 000 0000"
         autoComplete="tel-national"
-        className="font-mono-digits h-full min-w-0 flex-1 bg-transparent px-3 text-left text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500"
+        className="font-mono-digits h-full min-w-0 flex-1 bg-transparent px-3 text-start text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500"
       />
       <LibyanFlagBadge />
     </div>

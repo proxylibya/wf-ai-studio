@@ -1,14 +1,16 @@
-import { and, count, desc, eq, gte, isNull, lt } from 'drizzle-orm';
+import { and, count, desc, eq, gte, isNull, lt, ne } from 'drizzle-orm';
 import { getDb } from '../../../db/client';
 import { catalogs, processingTasks } from '../../../db/schema/index';
 import type { CatalogFileType } from '../domain/file-validator';
 import {
+  MANUAL_CATALOG_HASH,
   countAllMemoryActiveCatalogs,
   countMemoryActiveCatalogs,
   countMemoryMonthlyUploads,
   findMemoryActiveByHash,
   findMemoryCatalogById,
   findMemoryCatalogForUser,
+  getMemoryCatalogsMap,
   insertMemoryCatalogWithTask,
   listCompletedMemoryCatalogs,
   listMemoryCatalogsByUser,
@@ -44,6 +46,33 @@ export function toCatalogRecord(row: typeof catalogs.$inferSelect): CatalogRecor
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
+}
+
+export async function softDeleteCatalogRow(
+  id: string,
+  userId?: string,
+): Promise<CatalogRecord | null> {
+  const now = new Date();
+  try {
+    const db = getDb();
+    const conditions = userId
+      ? and(eq(catalogs.id, id), eq(catalogs.userId, userId), isNull(catalogs.deletedAt))
+      : and(eq(catalogs.id, id), isNull(catalogs.deletedAt));
+    const rows = await db
+      .update(catalogs)
+      .set({ deletedAt: now, updatedAt: now })
+      .where(conditions)
+      .returning();
+    return rows[0] ? toCatalogRecord(rows[0]) : null;
+  } catch {
+    if (userId) return softDeleteMemoryCatalog(id, userId);
+    const map = getMemoryCatalogsMap();
+    const existing = map.get(id);
+    if (!existing || existing.deletedAt !== null) return null;
+    const updated: CatalogRecord = { ...existing, deletedAt: now, updatedAt: now };
+    map.set(id, updated);
+    return updated;
+  }
 }
 
 export class CatalogRepository extends ProcessingTaskRepository {
@@ -166,19 +195,7 @@ export class CatalogRepository extends ProcessingTaskRepository {
   }
 
   async softDelete(id: string, userId: string): Promise<CatalogRecord | null> {
-    const now = new Date();
-    try {
-      const db = getDb();
-      const rows = await db
-        .update(catalogs)
-        .set({ deletedAt: now, updatedAt: now })
-        .where(and(eq(catalogs.id, id), eq(catalogs.userId, userId), isNull(catalogs.deletedAt)))
-        .returning();
-      const row = rows[0];
-      return row ? toCatalogRecord(row) : null;
-    } catch {
-      return softDeleteMemoryCatalog(id, userId);
-    }
+    return softDeleteCatalogRow(id, userId);
   }
 
   async countAllActive(): Promise<number> {
@@ -187,7 +204,13 @@ export class CatalogRepository extends ProcessingTaskRepository {
       const rows = await db
         .select({ total: count() })
         .from(catalogs)
-        .where(and(isNull(catalogs.deletedAt), eq(catalogs.status, 'completed')));
+        .where(
+          and(
+            isNull(catalogs.deletedAt),
+            eq(catalogs.status, 'completed'),
+            ne(catalogs.fileHash, MANUAL_CATALOG_HASH),
+          ),
+        );
       return rows[0]?.total ?? 0;
     } catch {
       return countAllMemoryActiveCatalogs();
@@ -200,7 +223,13 @@ export class CatalogRepository extends ProcessingTaskRepository {
       const query = db
         .select()
         .from(catalogs)
-        .where(and(isNull(catalogs.deletedAt), eq(catalogs.status, 'completed')))
+        .where(
+          and(
+            isNull(catalogs.deletedAt),
+            eq(catalogs.status, 'completed'),
+            ne(catalogs.fileHash, MANUAL_CATALOG_HASH),
+          ),
+        )
         .orderBy(desc(catalogs.updatedAt), desc(catalogs.uploadedAt));
       const rows = typeof limit === 'number' ? await query.limit(limit) : await query;
       return rows.map(toCatalogRecord);

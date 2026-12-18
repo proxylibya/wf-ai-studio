@@ -37,12 +37,15 @@ function FileRowActions({
   const busy = busyId === row.id;
   return (
     <div className="flex items-center gap-1.5">
-      <button type="button" disabled={busy} onClick={() => onReprocess(row)} className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-200 px-2 text-xs hover:bg-slate-100 disabled:opacity-50 dark:border-[#2e353e] dark:hover:bg-[#252b33]">
+      <button type="button" disabled={busy || row.status === 'processing' || row.fileSizeBytes === 0} onClick={() => onReprocess(row)} className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-200 px-2 text-xs hover:bg-slate-100 disabled:opacity-50 dark:border-[#2e353e] dark:hover:bg-[#252b33]">
         <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} aria-hidden="true" />
         <span>إعادة معالجة</span>
       </button>
       {confirmId === row.id ? (
-        <button type="button" disabled={busy} onClick={() => onDelete(row)} className="inline-flex h-8 items-center rounded-md bg-red-600 px-2 text-xs font-semibold text-white">تأكيد الحذف</button>
+        <>
+          <button type="button" disabled={busy} onClick={() => onDelete(row)} className="inline-flex h-8 items-center rounded-md bg-red-600 px-2 text-xs font-semibold text-white">تأكيد الحذف</button>
+          <button type="button" disabled={busy} onClick={() => onAskDelete(null)} className="inline-flex h-8 items-center rounded-md border border-slate-200 px-2 text-xs hover:bg-slate-100 dark:border-[#2e353e] dark:hover:bg-[#252b33]">إلغاء</button>
+        </>
       ) : (
         <button type="button" disabled={busy} onClick={() => onAskDelete(row.id)} className="inline-flex h-8 items-center gap-1 rounded-md border border-red-200 px-2 text-xs text-red-600 hover:bg-red-50 dark:border-red-900/40 dark:text-red-400">
           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

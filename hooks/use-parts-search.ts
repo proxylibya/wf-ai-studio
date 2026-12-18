@@ -51,7 +51,7 @@ export function usePartsSearch() {
         setState((prev) => (res.ok ? { resolvedKey: paramsText, data: res.data, error: null } : { resolvedKey: paramsText, data: prev.data, error: res.error.message }));
       })
       .catch(() => {
-        if (active) setState((prev) => ({ resolvedKey: paramsText, data: prev.data, error: 'تعذر تحميل نتائج البحث حاليًا' }));
+        if (active) setState((prev) => ({ resolvedKey: paramsText, data: prev.data, error: 'تعذر تحميل نتائج البحث حاليا' }));
       });
     return () => { active = false; };
   }, [paramsText]);

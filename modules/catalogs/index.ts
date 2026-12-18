@@ -43,5 +43,12 @@ export {
   listCompletedCatalogOptions,
   type ReprocessCatalogOutcome,
 } from './service/catalog-admin-service';
+export { computeRetentionCutoff, isCatalogExpired } from './domain/retention';
+export { CatalogRetentionRepository } from './repository/retention-repository';
+export {
+  purgeExpiredCatalogs,
+  type PurgeExpiredCatalogsInput,
+  type PurgeExpiredCatalogsResult,
+} from './service/retention-service';
 
 export const CATALOGS_MODULE_READY = true;

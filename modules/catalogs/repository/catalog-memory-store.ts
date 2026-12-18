@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import type { CatalogStatus, TaskStatus } from '../../../shared/constants';
 import type { CatalogFileType } from '../domain/file-validator';
 
+export const MANUAL_CATALOG_HASH = 'manual-admin-catalog';
+
 export interface CatalogRecord {
   id: string;
   userId: string;
@@ -80,14 +82,16 @@ export function countMemoryActiveCatalogs(userId: string): number {
 export function countAllMemoryActiveCatalogs(): number {
   let total = 0;
   for (const row of memoryCatalogs.values()) {
-    if (row.deletedAt === null && row.status === 'completed') total += 1;
+    if (row.deletedAt === null && row.status === 'completed' && row.fileHash !== MANUAL_CATALOG_HASH) {
+      total += 1;
+    }
   }
   return total;
 }
 
 export function listCompletedMemoryCatalogs(limit?: number): CatalogRecord[] {
   const rows = [...memoryCatalogs.values()]
-    .filter((row) => row.deletedAt === null && row.status === 'completed')
+    .filter((row) => row.deletedAt === null && row.status === 'completed' && row.fileHash !== MANUAL_CATALOG_HASH)
     .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
   return typeof limit === 'number' ? rows.slice(0, limit) : rows;
 }
@@ -240,3 +244,25 @@ export function failMemoryTask(
     });
   }
 }
+
+export function softDeleteExpiredMemoryCatalogs(cutoff: Date, now: Date = new Date()): CatalogRecord[] {
+  const expiredIds = new Set<string>();
+  const deleted: CatalogRecord[] = [];
+  for (const [id, row] of memoryCatalogs.entries()) {
+    if (row.deletedAt === null && row.fileHash !== MANUAL_CATALOG_HASH && row.uploadedAt.getTime() < cutoff.getTime()) {
+      const updated: CatalogRecord = { ...row, deletedAt: now, updatedAt: now };
+      memoryCatalogs.set(id, updated);
+      expiredIds.add(id);
+      deleted.push(updated);
+    }
+  }
+  if (expiredIds.size > 0) {
+    for (const [taskId, task] of memoryTasks.entries()) {
+      if (expiredIds.has(task.catalogId) && (task.status === 'pending' || task.status === 'running')) {
+        memoryTasks.set(taskId, { ...task, status: 'failed', updatedAt: now });
+      }
+    }
+  }
+  return deleted;
+}
+

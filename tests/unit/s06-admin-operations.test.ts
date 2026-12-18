@@ -15,7 +15,8 @@ import { POST as changeAdminPasswordRoute } from '../../app/api/auth/admin/chang
 import { POST as adminSignInRoute } from '../../app/api/auth/admin/sign-in/route';
 import { POST as signUpRoute } from '../../app/api/auth/sign-up/route';
 import { addBookmark, listBookmarks } from '../../modules/bookmarks/index';
-import { getUserQuotaSummary, listPublicCatalogs } from '../../modules/catalogs/index';
+import { countCatalogs, getUserQuotaSummary, listPublicCatalogs } from '../../modules/catalogs/index';
+import { searchParts } from '../../modules/parts/index';
 import { LIMITS } from '../../shared/constants';
 import { getEnv } from '../../shared/env';
 
@@ -89,7 +90,35 @@ function seedCatalogAndPart(userId: string, opts: { storedKey: string; filename:
   return { supId, catId, partId };
 }
 
-async function exercisePartsAndSettings(adminCookie: string, supplierId: string) {
+async function assertRejectsInvalidRefs(adminCookie: string, badSupplierId: string, supplierId: string, partId: string) {
+  const badSupPost = await postPartRoute(
+    new NextRequest('http://localhost:3000/api/admin/parts', {
+      method: 'POST',
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ supplierId: badSupplierId, itemNumber: 'X1', itemName: 'قطعة', originalNumber: 'OX1', type: 'أصلي', family: 'engine' }),
+    }),
+  );
+  expect(badSupPost.status).toBe(404);
+  const badCatPost = await postPartRoute(
+    new NextRequest('http://localhost:3000/api/admin/parts', {
+      method: 'POST',
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ supplierId, catalogId: crypto.randomUUID(), itemNumber: 'X2', itemName: 'قطعة', originalNumber: 'OX2', type: 'أصلي', family: 'engine' }),
+    }),
+  );
+  expect(badCatPost.status).toBe(404);
+  const badSupPatch = await patchPartRoute(
+    new NextRequest(`http://localhost:3000/api/admin/parts/${partId}`, {
+      method: 'PATCH',
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ supplierId: badSupplierId, itemNumber: 'B1', itemName: 'بطارية', originalNumber: 'OB1', type: 'أصلي', family: 'batteries' }),
+    }),
+    { params: Promise.resolve({ id: partId }) },
+  );
+  expect(badSupPatch.status).toBe(404);
+}
+
+async function exercisePartsAndSettings(adminCookie: string, supplierId: string, mergedSupplierId: string) {
   const badPartRes = await postPartRoute(
     new NextRequest('http://localhost:3000/api/admin/parts', {
       method: 'POST',
@@ -109,6 +138,7 @@ async function exercisePartsAndSettings(adminCookie: string, supplierId: string)
   expect(createPartRes.status).toBe(200);
   const createdPart = ((await createPartRes.json()) as { ok: true; data: { id: string; pricePrimary: string } }).data;
   expect(createdPart.pricePrimary).toBe('215.500');
+  await assertRejectsInvalidRefs(adminCookie, mergedSupplierId, supplierId, createdPart.id);
 
   const patchPartRes = await patchPartRoute(
     new NextRequest(`http://localhost:3000/api/admin/parts/${createdPart.id}`, {
@@ -120,6 +150,19 @@ async function exercisePartsAndSettings(adminCookie: string, supplierId: string)
   );
   expect(patchPartRes.status).toBe(200);
   expect((await getPartsRoute(new NextRequest('http://localhost:3000/api/admin/parts', { headers: { cookie: adminCookie } }))).status).toBe(200);
+  expect((await listPublicCatalogs()).length).toBe(0);
+  expect(await countCatalogs()).toBe(0);
+  const searchRes = await searchParts({ q: 'بطارية', supplier: [], sort: 'createdAt', dir: 'desc', page: 1, pageSize: 20 }, 'guest');
+  expect(searchRes.totalCount).toBe(1);
+
+  const badSettings = await putSettingsRoute(
+    new NextRequest('http://localhost:3000/api/admin/settings', {
+      method: 'PUT',
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ smsEnabled: false, signupOtpRequired: false, passwordResetOtpRequired: false, contactPhone: '0910000111', contactWhatsapp: '+218910000111', contactAddress: 'طرابلس', contactHours: '9-17' }),
+    }),
+  );
+  expect(badSettings.status).toBe(400);
 
   const settingsRes = await putSettingsRoute(
     new NextRequest('http://localhost:3000/api/admin/settings', {
@@ -220,7 +263,7 @@ describe('S06 suppliers merge, manual parts, settings, and append-only audit log
     expect(mergeRes.status).toBe(200);
     expect(globalThis.__wafarSuppliers?.get(s1)?.mergedIntoId).toBe(s2);
 
-    await exercisePartsAndSettings(adminCookie, s2);
+    await exercisePartsAndSettings(adminCookie, s2, s1);
     const auditRes = await auditLogRoute(new NextRequest('http://localhost:3000/api/admin/audit-log', { headers: { cookie: adminCookie } }));
     const auditJson = (await auditRes.json()) as { ok: true; data: { totalCount: number } };
     expect(auditJson.data.totalCount).toBeGreaterThanOrEqual(4);

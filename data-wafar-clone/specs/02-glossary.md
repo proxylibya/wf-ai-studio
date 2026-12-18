@@ -118,6 +118,11 @@
 | `adminListParts` | parts | عرض وبحث القطع في لوحة الأدمن `/admin/parts` |
 | `ensureManualCatalog` | catalogs | توفير أو إنشاء كتالوج نظامي افتراضي للإضافات اليدوية الإدارية |
 | `removeBookmarksByUser` / `removeBookmarksByCatalog` / `removeBookmarksByPartIds` | bookmarks | تنظيف مراجع السلة عند الحذف المنطقي للمستخدم أو الكتالوج أو استبدال القطع |
+| `purgeExpiredCatalogs` | catalogs | حذف الكتالوجات المتجاوزة 90 يومًا من `uploadedAt` منطقيًا وسحب فهرستها وتنظيف السلة باستثناء الكتالوج اليدوي (F13) |
+| `runDailyRetention` | catalogs (`workers/catalog-worker.ts`) | تشغيل وجدولة مهمة الاحتفاظ اليومية المتكررة داخل عامل الكتالوجات (F13) |
+| `signUpMerchant` / `signInWithScope` / `forgotPasswordFlow` | auth | تدفقات إنشاء الحساب والدخول بنطاق الجلسة واستعادة كلمة المرور (F01–F03) |
+| `ensureSeedAdminAccount` / `getSessionFromCookieHeader` / `issueSession` | auth | بذر اعتماد الأدمن واستخراج الجلسة من الكوكي وإصدار جلسة خادمية |
+| `ensureSeedAdminUser` | users | ضمان وجود سجل مستخدم الأدمن المبذور (F12/D-010) |
 
 ## مكوّنات الواجهة
 
@@ -154,6 +159,14 @@
 | `AdminContactMessagesTable` | جدول رسائل التواصل في `/admin/contact-messages` |
 | `AdminAuditLogTable` | جدول سجل النشاط الإلحاقي في `/admin/audit-log` |
 | `AdminForcePasswordForm` | نموذج تغيير كلمة المرور الإلزامي للأدمن عند أول دخول (`mustChangePassword`) |
+| `NotFoundView` | محتوى صفحة 404 داخل `BareLayout` بألوان السمة المعتمدة ورابط العودة للرئيسية |
+| `LegalDocumentView` / `DocumentFrame` | قالب عرض النصوص القانونية بتخطيط مجرد وإطاره المشترك لصفحتي الخصوصية والشروط والأسئلة |
+| `FaqAccordion` | قائمة الأسئلة الشائعة القابلة للطي والفتح بالوصولية القياسية في `/faq` |
+| `AccountMenu` / `AppFooter` / `ThemeToggle` | قائمة حساب التاجر وتذييل سطح المكتب ومبدّل السمتين داخل `components/layout` |
+| `SignInForm` / `SignUpForm` / `SignUpFields` / `ForgotPasswordForm` | نماذج المصادقة الثلاث في `components/auth` |
+| `LibyanPhoneInput` / `CitySelect` | حقلا إدخال الهاتف الليبي `+218` واختيار المدينة القابل للبحث في `components/auth` |
+| `AuthRequiredNotice` / `CatalogStatusCell` / `MyFilesRowActions` / `UploadFeedbackBanner` | مكوّنات تنبيه الدخول وخلية الحالة وإجراءات الصف وإشعار الرفع في `components/catalogs` |
+| `LatestCatalogsSection` / `SupplierMultiSelect` / `DataTablePagination` / `ProfilePasswordCard` | قسم أحدث الكتالوجات وفلتر المورد المتعدد وترقيم الجدول الموحّد وبطاقة تغيير كلمة المرور |
 
 ## المكتبات والأدوات المعتمدة
 
@@ -194,6 +207,7 @@
 | `PROGRESS.md` | سجل تقدم الشرائح (S00–S07) في جذر مساحة العمل — D-081 |
 | `check-specs-r5` | حارس اتساق المواصفات (`scripts/check-specs-r5.mjs`) — R5 |
 | `check-r8` | فاحص جاهزية البيئة والخدمات (`scripts/check-r8.mjs`) — R8 |
+| `run-retention` | سكربت صيانة محلي (`scripts/run-retention.ts`) لتشغيل الحذف التلقائي F13 من سطر الأوامر — D-089 |
 
 ## المسارات (Routes) — في `05-pages.md` الجدول الكامل
 

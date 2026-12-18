@@ -163,6 +163,6 @@ R10 **عقود API مشتركة:** كل طلب/استجابة عقد `Zod` مش�
 
 ## 11) الحالة والخطوة التالية
 
-- آخر خطوة منفذة: S06 (`data-wafar-clone/specs/build-steps/step-06-profile-admin.md`) — 2026-12-16 (التفاصيل في `PROGRESS.md`).
-- **بوابة البدء:** فُتحت بوابة البدء بطلب المالك وتُنفّذ شريحةً واحدة بالترتيب (S00 → S07).
-- الخطوة التالية: S07 — `data-wafar-clone/specs/build-steps/step-07-retention-polish.md`.
+- آخر خطوة منفذة: S07 (`data-wafar-clone/specs/build-steps/step-07-retention-polish.md`) — 2026-12-17 (التفاصيل في `PROGRESS.md`).
+- **بوابة البدء:** اكتملت الشرائح الثماني `S00 → S07` بالترتيب داخل مساحة البناء (مع إبقاء التحقق النهائي لبيئة R8 المحلية `PostgreSQL`/`MinIO`/`Tesseract` على جهاز المالك).
+- الخطوة التالية: التحقق التشغيلي المحلي وفق `specs/07-acceptance.md` و`AGENTS.md §2-ب (R8)`.

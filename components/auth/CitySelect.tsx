@@ -29,7 +29,7 @@ function CityOptionRow({ city, selected, onSelect }: { city: string; selected: b
       role="option"
       aria-selected={selected}
       onClick={() => onSelect(city)}
-      className="flex w-full items-center justify-between px-3 py-2 text-right text-sm text-slate-800 hover:bg-orange-50/80 dark:text-slate-100 dark:hover:bg-[#2a3038]"
+      className="flex w-full items-center justify-between px-3 py-2 text-start text-sm text-slate-800 hover:bg-orange-50/80 dark:text-slate-100 dark:hover:bg-[#2a3038]"
     >
       <span>{city}</span>
       {selected ? <Check className="h-4 w-4 text-[#C23B00] dark:text-[#FF8B00]" aria-hidden="true" /> : null}
