@@ -63,6 +63,24 @@ export class CatalogAdminRepository {
     }
   }
 
+  async updateMetadata(
+    id: string,
+    meta: { supplierId: string; issuedAt: Date | null; firstPageMetadataIncomplete: boolean },
+  ): Promise<CatalogRecord | null> {
+    const now = new Date();
+    try {
+      const db = getDb();
+      const rows = await db
+        .update(catalogs)
+        .set({ ...meta, updatedAt: now })
+        .where(and(eq(catalogs.id, id), isNull(catalogs.deletedAt)))
+        .returning();
+      return rows[0] ? toCatalogRecord(rows[0]) : null;
+    } catch {
+      return updateMemoryCatalog(id, meta);
+    }
+  }
+
   async findOrCreateManualCatalog(adminUserId: string): Promise<CatalogRecord> {
     try {
       const db = getDb();

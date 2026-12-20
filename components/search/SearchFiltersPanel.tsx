@@ -65,8 +65,10 @@ function FiltersHeader({ totalCount, onReset, onClose }: { totalCount: number; o
         <button type="button" onClick={onReset} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#2a3038] dark:text-slate-200 dark:hover:bg-[#22272e]">
           مسح الفلاتر
         </button>
-        <button type="button" onClick={onClose} className="rounded-lg bg-[#C23B00] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#a63200] dark:bg-[#FF8B00] dark:text-slate-950">
-          عرض <span className="font-mono-digits">{totalCount}</span> قطعة
+        <button type="button" onClick={onClose} className="inline-flex items-center gap-1.5 rounded-lg bg-[#C23B00] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#a63200] dark:bg-[#FF8B00] dark:text-slate-950">
+          <span>عرض</span>
+          <span className="font-mono-digits" dir="ltr">{totalCount}</span>
+          <span>قطعة</span>
         </button>
       </div>
     </div>

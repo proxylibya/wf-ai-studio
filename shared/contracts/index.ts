@@ -86,6 +86,7 @@ export {
   AdminMergeSupplierRequestSchema,
   AdminPartPayloadSchema,
   AdminPlatformSettingsSchema,
+  AdminUpdateCatalogMetadataRequestSchema,
   AdminUpdateUserRequestSchema,
   type AdminAuditLogItemDto,
   type AdminAuditLogsResponse,
@@ -103,11 +104,34 @@ export {
   type AdminSessionResponse,
   type AdminSupplierItemDto,
   type AdminSuppliersListResponse,
+  type AdminUpdateCatalogMetadataRequest,
   type AdminUpdateUserRequest,
   type AdminUserItemDto,
   type AdminUsersListResponse,
   type AuditLogDetailDto,
 } from './admin';
+
+export {
+  BaselineComparisonDtoSchema,
+  ExtractionEngineKindSchema,
+  ExtractionFlagCodeSchema,
+  ExtractionLabRunResponseSchema,
+  ExtractionMetadataDtoSchema,
+  ExtractionMetricsDtoSchema,
+  LabRowDtoSchema,
+  OverrideLabSupplierRequestSchema,
+  PageHealthDtoSchema,
+  type BaselineComparisonDto,
+  type ExtractionEngineKind,
+  type ExtractionFlagCode,
+  type ExtractionLabRunResponse,
+  type ExtractionMetadataDto,
+  type ExtractionMetricsDto,
+  type LabRowDto,
+  type LabSnapshotRecord,
+  type OverrideLabSupplierRequest,
+  type PageHealthDto,
+} from './extraction-lab';
 
 export type ApiResponse<T> = { ok: true; data: T } | { ok: false; error: ApiError };
 

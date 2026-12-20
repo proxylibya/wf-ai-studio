@@ -1,8 +1,10 @@
 import {
   deduplicateRows,
+  disentangleForPersistence,
   extractFirstPageMetadata,
   extractParts,
   normalizeColumns,
+  type HeaderMetadataOcrRunner,
   type LegacyOfficeConverter,
   type OcrRunner,
 } from '../../extract/index';
@@ -21,6 +23,7 @@ const logger = createLogger('catalogs-pipeline');
 
 export interface ExtractionRunnerOptions {
   ocrRunner?: OcrRunner;
+  headerMetadataOcrRunner?: HeaderMetadataOcrRunner;
   legacyConverter?: LegacyOfficeConverter;
 }
 
@@ -40,14 +43,16 @@ async function processCatalogBytes(
     filename: catalog.originalFilename,
     bytes,
     ...(options.ocrRunner ? { ocrRunner: options.ocrRunner } : {}),
+    ...(options.headerMetadataOcrRunner ? { headerMetadataOcrRunner: options.headerMetadataOcrRunner } : {}),
     ...(options.legacyConverter ? { legacyConverter: options.legacyConverter } : {}),
   });
-  const meta = extractFirstPageMetadata(extracted.pages);
+  const meta = extractFirstPageMetadata(extracted.pages, extracted);
   onMetadata(meta.firstPageMetadataIncomplete);
   const supplier = await upsertSupplierByName(meta.rawSupplierName ?? 'مورد غير محدد');
   if (!supplier) throw new Error('تعذر تحديد سجل المورد لربط القطع المستخرجة');
   const uniqueRows = deduplicateRows(catalog.id, normalizeColumns(extracted.pages));
-  const savedCount = await saveExtractedParts(catalog.id, supplier.id, uniqueRows);
+  const disentangledRows = disentangleForPersistence(uniqueRows);
+  const savedCount = await saveExtractedParts(catalog.id, supplier.id, disentangledRows);
   if (savedCount === 0) throw new Error('لم يتم العثور على صفوف قطع صالحة داخل الملف');
   await indexCatalog(catalog.id);
   return {

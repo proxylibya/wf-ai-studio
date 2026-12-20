@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Trash2 } from 'lucide-react';
 import { PAGE_SIZE_OPTIONS, type PageSizeOption } from '../../shared/constants';
 import type { BookmarkPartItemDto } from '../../shared/contracts/index';
+import { BidiCodeText } from '../ui/BidiCodeText';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
 
 export interface CartTableProps {
@@ -26,8 +27,8 @@ function compareCartItems(a: BookmarkPartItemDto, b: BookmarkPartItemDto, key: C
 function buildCartColumns(busyPartId: string | null, onRemove: (partId: string) => void): DataTableColumn<BookmarkPartItemDto>[] {
   return [
     { key: 'itemNumber', label: 'رقم الصنف', render: (r) => <span className="font-mono-digits font-medium" dir="ltr">{r.itemNumber || '—'}</span> },
-    { key: 'itemName', label: 'اسم الصنف', render: (r) => <span className="font-medium text-slate-900 dark:text-slate-100">{r.itemName}</span> },
-    { key: 'carModel', label: 'موديل السيارة', render: (r) => <span className="text-slate-600 dark:text-slate-300">{r.carModel ?? '—'}</span> },
+    { key: 'itemName', label: 'اسم الصنف', render: (r) => <BidiCodeText text={r.itemName} className="font-medium text-slate-900 dark:text-slate-100" /> },
+    { key: 'carModel', label: 'موديل السيارة', render: (r) => <BidiCodeText text={r.carModel ?? '—'} className="text-slate-600 dark:text-slate-300" /> },
     { key: 'originalNumber', label: 'الرقم الأصلي', render: (r) => <span className="font-mono-digits text-slate-700 dark:text-slate-300" dir="ltr">{r.originalNumber || '—'}</span> },
     { key: 'supplierName', label: 'اسم شركة الموردة', render: (r) => <span className="text-slate-700 dark:text-slate-300">{r.supplierName}</span> },
     {

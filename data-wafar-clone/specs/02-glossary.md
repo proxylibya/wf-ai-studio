@@ -32,8 +32,9 @@
 | `PART_FAMILIES` | `brakes` فرامل، `filters` فلاتر، `batteries` بطاريات، `cooling` تبريد، `engine` محرك، `suspension` تعليق |
 | `PAGE_SIZE_OPTIONS` | `20` \| `50` \| `100` (الافتراضي 20؛ التغيير يعيد للصفحة الأولى) |
 | `LIMITS` | `MAX_FILE_BYTES=104857600` (يُعرض «100MB»), `MONTHLY_UPLOADS=50`, `ACTIVE_CATALOGS=300`, `ADMIN_MONTHLY_OVERRIDE=500`, `ADMIN_ACTIVE_OVERRIDE=1500`, `CART_MAX=99`, `RETENTION_DAYS=90`, `LOCK_MINUTES=15`, `LOCK_MAX_ATTEMPTS=5` |
-| `TEXT_QUALITY_THRESHOLD` | عتبة بوابة جودة النص (`D-012`/`D-085`): حد أدنى 20 محرفًا صالحًا، حد أقصى 15% محارف غريبة، وحد أدنى 65% محارف صالحة |
-| `EXTRACTION_LIMITS` | حدود الاستخراج للملف الواحد (`D-085`): 1000 صفحة كحد أقصى، 50000 صف مستخرج كحد أقصى |
+| `TEXT_QUALITY_THRESHOLD` | عتبة بوابة جودة النص (`D-012`/`D-085`): حد أدنى 20 محرفًا صالحًا، حد أقصى 15% محارف غريبة، حد أدنى 65% محارف صالحة، وحد أقصى 25% محارف تالفة بين الحروف غير اللاتينية |
+| `MetadataSource` | مصدر استخلاص المورد أو تاريخ الإصدار: `first-page-text` \| `header-image-ocr` \| `footer-scan` \| `pdf-info` \| `filename-fallback` \| `manual-override` |
+| `EXTRACTION_LIMITS` | حدود الاستخراج للملف الواحد (`D-085`): 1000 صفحة، 50000 صف مستخرج، 50 صفحة حد دفعة OCR السحابية، وتزامن 2 صفحة |
 | `OtpPurpose` | `signup` \| `password-reset` — غرض رمز OTP |
 | `SessionScope` | `merchant` أو `admin` — نطاق الجلسة يفصل منطقة الأدمن عن منطقة التاجر |
 | `LIBYAN_CITIES` | قائمة ثابتة قابلة للبحث بكل مدن ليبيا؛ عناصر البداية: طرابلس، بنغازي، مصراتة، البيضاء، سبها، الزاوية، زليتن، الخمس، ترهونة، غريان، بني وليد، سرت، درنة، طبرق، المرج، شحات، إمساعد، اجدابيا، جالو، الكفرة، مرزق، أوباري، الزنتان، نالوت، صبراتة، الجميل، العزيزية، القره بوللي، تاجوراء، مسلاتة، ودان، هون، سوكنة، براق، رقدالين (الزيادة عبر إضافة مسجّلة) |
@@ -54,9 +55,12 @@
 | `revokeAllSessions` | auth | إبطال كل جلسات الحساب |
 | `computeFileHash` | catalogs | هاش بايتات الملف |
 | `checkQuota` | catalogs | فحص الحصة الشهرية والنشطة قبل الرفع |
-| `extractFirstPageMetadata` | extract | اسم المورد + تاريخ الإصدار من أول صفحة |
+| `extractFirstPageMetadata` | extract | اسم المورد + تاريخ الإصدار من أول صفحة عبر منظومة 6 طبقات |
+| `cropPdfHeaderFooterPdf` / `extractPdfPageSlice` / `extractPdfDocMetadata` | extract | قص ترويسة وتذييل الصفحة الأولى وتقطيع الصفحات وقراءة بيانات PDF Info |
 | `extractParts` | extract | استخراج صفوف الجداول من Excel/PDF/Word |
 | `normalizeColumns` | extract | توجيه كل قيمة إلى عمودها الأساسي تلقائيًا (بلا مطابقة يدوية) |
+| `disentangleNormalizedRow` / `disentangleForPersistence` | extract | تفكيك الصف المطبّع واستخراج OEM والموديل الليبي والملاحظات التقنية للمختبر ومسار الحفظ الحي |
+| `joinWrappedCellLines` | extract | إعادة دمج أسطر الخلايا الملتفة والرموز المنكسرة بين السطور دون مسافات زائدة |
 | `deduplicateRows` | extract | إزالة التكرار: ملف + صفحة + سطر |
 | `normalizeSupplierName` | suppliers | توحيد المسافات، حذف ترقيم طرفي، حذف «شركة/مؤسسة» و«للبيع» — لا يدمج موردين |
 | `upsertSupplierByName` | suppliers | إيجاد أو إنشاء سجل مورد باسمه المطبّع لربطه بالكتالوج في F05 |
@@ -77,8 +81,8 @@
 | `createCredential` | auth | إنشاء اعتماد دخول مرتبط بمستخدم (التسجيل والبذر) |
 | `getSupplierNames` | suppliers | قراءة أسماء الموردين بمعرفاتها للعرض |
 | `getPartsByIds` | parts | قراءة ملخصات قطع لسلة المشتريات |
-| `adminListCatalogs` / `adminDeleteCatalog` / `adminReprocessCatalog` | catalogs | عمليات الأدمن على الملفات |
-| `adminUpdatePart` / `adminCreatePart` | parts | تعديل/إضافة قطعة يدويًا من الأدمن |
+| `adminListCatalogs` / `adminDeleteCatalog` / `adminReprocessCatalog` / `adminUpdateCatalogMetadata` | catalogs | عمليات الأدمن على الملفات ومراجعة المورد وتاريخ الإصدار |
+| `adminUpdatePart` / `adminCreatePart` / `reassignCatalogPartsSupplier` | parts | تعديل/إضافة قطعة يدويًا وتحديث مورد قطع الكتالوج من الأدمن |
 | `adminListSuppliers` / `adminMergeSuppliers` | suppliers | عرض ودمج الموردين |
 | `adminListContactMessages` | support | قراءة رسائل التواصل للأدمن |
 | `countUsers` | users | عدد الحسابات للإحصاءات |
@@ -152,6 +156,7 @@
 | `AdminUsersTable` | جدول إدارة المستخدمين والحظر والحذف المنطقي وضبط الحصة في `/admin/users` |
 | `AdminUserEditDialog` | نافذة تعديل بيانات وحالة وتجاوز الحصة للمستخدم من `/admin/users` |
 | `AdminFilesTable` | جدول مراجعة وحذف وإعادة معالجة الملفات في `/admin/files` |
+| `AdminFileMetadataDialog` | نافذة مراجعة وتعديل اسم المورد وتاريخ الإصدار للملف من `/admin/files` |
 | `AdminSuppliersTable` | جدول إدارة ودمج الموردين في `/admin/suppliers` |
 | `AdminPartsTable` | جدول تعديل وإضافة القطع اليدوية في `/admin/parts` |
 | `AdminPartFormDialog` | نافذة إضافة أو تعديل قطعة يدويًا من `/admin/parts` |
@@ -167,6 +172,7 @@
 | `LibyanPhoneInput` / `CitySelect` | حقلا إدخال الهاتف الليبي `+218` واختيار المدينة القابل للبحث في `components/auth` |
 | `AuthRequiredNotice` / `CatalogStatusCell` / `MyFilesRowActions` / `UploadFeedbackBanner` | مكوّنات تنبيه الدخول وخلية الحالة وإجراءات الصف وإشعار الرفع في `components/catalogs` |
 | `LatestCatalogsSection` / `SupplierMultiSelect` / `DataTablePagination` / `ProfilePasswordCard` | قسم أحدث الكتالوجات وفلتر المورد المتعدد وترقيم الجدول الموحّد وبطاقة تغيير كلمة المرور |
+| `BidiCodeText` | مكوّن واجهة يعزل الأكواد والأرقام الإنجليزية بـ `bdi dir="ltr"` داخل النصوص العربية لمنع انقلابها |
 
 ## المكتبات والأدوات المعتمدة
 
@@ -190,6 +196,8 @@
 | `Vitest` | اختبارات الوحدة والتكامل — D-023 |
 | `Playwright` | اختبارات e2e — D-023 |
 | `Tesseract` | محرك OCR محلي (المرحلة الأولى) — D-022 |
+| `@google/genai` | بديل الرؤية السحابي الخادمي (`gemini-helium` عبر Interactions API) عند غياب OCR المحلي وتلف طبقة النص |
+| `pdf-lib` | تقطيع صفحات PDF وقص منطقة الترويسة والتذييل وقراءة بيانات `PDF Info` في الذاكرة |
 | `exceljs` | قراءة ملفات Excel `.xlsx` محليًا — D-007/D-009/D-085 |
 | `jszip` | فك أرشيف OOXML لقراءة `.docx` و`.xlsx` محليًا — D-007/D-085 |
 | `fast-xml-parser` | تحليل XML لجداول Word وفك دمج الخلايا محليًا — D-007/D-085 |

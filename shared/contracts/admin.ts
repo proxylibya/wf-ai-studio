@@ -81,6 +81,8 @@ const AdminCatalogItemSchema = z.object({
   ownerPhone: z.string(),
   supplierId: z.string().nullable(),
   supplierName: z.string().nullable(),
+  issuedAt: z.string().nullable(),
+  firstPageMetadataIncomplete: z.boolean(),
   originalFilename: z.string(),
   fileType: z.enum(['Excel', 'PDF', 'Word']),
   fileSizeBytes: z.number().int().nonnegative(),
@@ -91,6 +93,12 @@ const AdminCatalogItemSchema = z.object({
   createdAt: z.string(),
 });
 export type AdminCatalogItemDto = z.infer<typeof AdminCatalogItemSchema>;
+
+export const AdminUpdateCatalogMetadataRequestSchema = z.object({
+  supplierName: z.string().trim().min(2, 'اسم المورد مطلوب').max(160),
+  issuedAt: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'تاريخ الإصدار يجب أن يكون بصيغة YYYY-MM-DD').nullable().optional(),
+});
+export type AdminUpdateCatalogMetadataRequest = z.infer<typeof AdminUpdateCatalogMetadataRequestSchema>;
 
 const AdminFilesListResponseSchema = z.object({
   items: z.array(AdminCatalogItemSchema),

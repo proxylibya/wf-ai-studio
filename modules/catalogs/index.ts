@@ -39,6 +39,7 @@ export {
   adminDeleteCatalog,
   adminListCatalogs,
   adminReprocessCatalog,
+  adminUpdateCatalogMetadata,
   ensureManualCatalog,
   listCompletedCatalogOptions,
   type ReprocessCatalogOutcome,

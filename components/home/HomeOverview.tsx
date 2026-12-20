@@ -7,6 +7,7 @@ import { useHomeOverview } from '../../hooks/use-home-overview';
 import { PART_FAMILIES } from '../../shared/constants';
 import { DestinationCard, FamilyCard, StatCard } from './HomeCards';
 import { LatestCatalogsSection } from './LatestCatalogsSection';
+import { SampleCatalogSection } from './SampleCatalogSection';
 
 const DESTINATIONS = [
   { href: '/search', label: 'بحث وفر', icon: <Search className="h-4 w-4" aria-hidden="true" />, merchantOnly: false },
@@ -66,6 +67,7 @@ export function HomeOverview() {
         {families.map((fam) => <FamilyCard key={fam.key} familyKey={fam.key} label={fam.labelAr} count={fam.count} loading={loading} />)}
       </section>
       <LatestCatalogsSection catalogs={overview?.latestCatalogs ?? []} loading={loading} />
+      <SampleCatalogSection />
     </div>
   );
 }

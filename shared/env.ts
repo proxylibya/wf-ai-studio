@@ -22,12 +22,16 @@ const EnvSchema = z.object({
   SMS_API_KEY: z.string().default(''),
   SMS_SENDER_ID: z.string().default('Wafar'),
   OCR_LANG: z.string().default('ara+eng'),
+  EXTRACTOR_SERVICE_URL: z.string().default(''),
+  EXTRACTOR_TIMEOUT_MS: z.coerce.number().int().positive().default(180_000),
+  GEMINI_API_KEY: z.string().default(''),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;
 
 let cachedEnv: AppEnv | null = null;
+let envOverrideForTests: Partial<AppEnv> | null = null;
 
 export function getEnv(): AppEnv {
   if (cachedEnv) {
@@ -37,10 +41,16 @@ export function getEnv(): AppEnv {
   if (!parsed.success) {
     throw new Error(`Invalid environment configuration: ${parsed.error.message}`);
   }
-  cachedEnv = parsed.data;
+  cachedEnv = envOverrideForTests ? { ...parsed.data, ...envOverrideForTests } : parsed.data;
   return cachedEnv;
 }
 
+export function setEnvOverrideForTests(override: Partial<AppEnv> | null): void {
+  envOverrideForTests = override;
+  cachedEnv = null;
+}
+
 export function resetEnvCacheForTests(): void {
+  envOverrideForTests = null;
   cachedEnv = null;
 }

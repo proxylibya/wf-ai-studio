@@ -1,5 +1,6 @@
 import {
   deduplicateRows,
+  disentangleForPersistence,
   extractFirstPageMetadata,
   extractParts,
   normalizeColumns,
@@ -7,12 +8,17 @@ import {
 import {
   countPartsByCatalogs,
   listPartIdsByCatalog,
+  reassignCatalogPartsSupplier,
   saveExtractedParts,
 } from '../../parts/index';
 import { indexCatalog, unindexCatalog } from '../../search/index';
 import { getSupplierNames, upsertSupplierByName } from '../../suppliers/index';
 import { getUserNamesAndPhones } from '../../users/index';
-import type { AdminCatalogItemDto, AdminListQuery } from '../../../shared/contracts/index';
+import type {
+  AdminCatalogItemDto,
+  AdminListQuery,
+  AdminUpdateCatalogMetadataRequest,
+} from '../../../shared/contracts/index';
 import { createApiError } from '../../../shared/errors';
 import { createLogger } from '../../../shared/logger';
 import { CatalogAdminRepository } from '../repository/catalog-admin-repository';
@@ -58,6 +64,8 @@ function mapAdminCatalogRow(
     ownerPhone: owner?.phone ?? '',
     supplierId: item.supplierId,
     supplierName: item.supplierId ? (suppliersMap.get(item.supplierId) ?? null) : null,
+    issuedAt: item.issuedAt ? item.issuedAt.toISOString().slice(0, 10) : null,
+    firstPageMetadataIncomplete: item.firstPageMetadataIncomplete,
     originalFilename: item.originalFilename,
     fileType: item.fileType,
     fileSizeBytes: item.fileSizeBytes,
@@ -148,16 +156,18 @@ async function runSafeReprocessExtraction(
       filename: before.originalFilename,
       bytes,
       ...(deps.extraction?.ocrRunner ? { ocrRunner: deps.extraction.ocrRunner } : {}),
+      ...(deps.extraction?.headerMetadataOcrRunner ? { headerMetadataOcrRunner: deps.extraction.headerMetadataOcrRunner } : {}),
       ...(deps.extraction?.legacyConverter ? { legacyConverter: deps.extraction.legacyConverter } : {}),
     });
-    const meta = extractFirstPageMetadata(extracted.pages);
+    const meta = extractFirstPageMetadata(extracted.pages, extracted);
     const supplier = await upsertSupplierByName(meta.rawSupplierName ?? 'مورد غير محدد');
     if (!supplier) return { ok: false, error: createApiError('INTERNAL_ERROR', 'تعذر تحديد سجل المورد لربط القطع') };
     const uniqueRows = deduplicateRows(before.id, normalizeColumns(extracted.pages));
     if (uniqueRows.length === 0) {
       return { ok: false, error: createApiError('VALIDATION_ERROR', 'لم ينتج الاستخراج الجديد أي صفوف صالحة؛ بقيت البيانات السابقة كما هي') };
     }
-    const savedCount = await saveExtractedParts(before.id, supplier.id, uniqueRows);
+    const disentangledRows = disentangleForPersistence(uniqueRows);
+    const savedCount = await saveExtractedParts(before.id, supplier.id, disentangledRows);
     await indexCatalog(before.id);
     const after = await adminRepo.updateAfterReprocess(before.id, {
       supplierId: meta.rawSupplierName ? supplier.id : null,
@@ -169,6 +179,32 @@ async function runSafeReprocessExtraction(
     const msg = err instanceof Error ? err.message : 'فشلت إعادة المعالجة وبقيت البيانات السابقة دون تغيير';
     return { ok: false, error: createApiError('INTERNAL_ERROR', msg) };
   }
+}
+
+export async function adminUpdateCatalogMetadata(
+  catalogId: string,
+  payload: AdminUpdateCatalogMetadataRequest,
+  repo: CatalogRepository = new CatalogRepository(),
+  adminRepo: CatalogAdminRepository = new CatalogAdminRepository(),
+): Promise<CatalogActionResult<{ before: CatalogRecord; after: CatalogRecord; supplierName: string }>> {
+  const before = await repo.findById(catalogId);
+  if (!before) return { ok: false, error: createApiError('NOT_FOUND', 'الملف غير موجود') };
+  const supplier = await upsertSupplierByName(payload.supplierName);
+  if (!supplier) return { ok: false, error: createApiError('VALIDATION_ERROR', 'اسم المورد غير صالح') };
+  const nextIssuedAt =
+    payload.issuedAt === undefined ? before.issuedAt : payload.issuedAt ? new Date(`${payload.issuedAt}T00:00:00.000Z`) : null;
+  if (nextIssuedAt && Number.isNaN(nextIssuedAt.getTime())) {
+    return { ok: false, error: createApiError('VALIDATION_ERROR', 'تاريخ الإصدار غير صالح') };
+  }
+  const after = await adminRepo.updateMetadata(catalogId, {
+    supplierId: supplier.id,
+    issuedAt: nextIssuedAt,
+    firstPageMetadataIncomplete: nextIssuedAt === null,
+  });
+  if (!after) return { ok: false, error: createApiError('NOT_FOUND', 'الملف غير موجود') };
+  await reassignCatalogPartsSupplier(catalogId, supplier.id);
+  await indexCatalog(catalogId);
+  return { ok: true, data: { before, after, supplierName: supplier.name } };
 }
 
 export async function ensureManualCatalog(

@@ -48,11 +48,24 @@ export const TEXT_QUALITY_THRESHOLD = {
   MIN_VALID_CHARS: 20,
   MAX_GARBAGE_RATIO: 0.15,
   MIN_VALID_RATIO: 0.65,
+  MAX_GARBLED_NON_ASCII_RATIO: 0.25,
 } as const;
+
+export const METADATA_SOURCES = [
+  'first-page-text',
+  'header-image-ocr',
+  'footer-scan',
+  'pdf-info',
+  'filename-fallback',
+  'manual-override',
+] as const;
+export type MetadataSource = (typeof METADATA_SOURCES)[number];
 
 export const EXTRACTION_LIMITS = {
   MAX_PAGES: 1000,
   MAX_ROWS: 50_000,
+  MAX_CLOUD_OCR_PAGES: 50,
+  OCR_CONCURRENCY: 2,
 } as const;
 
 export const LIBYAN_CITIES = [

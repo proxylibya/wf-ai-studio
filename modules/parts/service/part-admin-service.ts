@@ -118,3 +118,11 @@ export async function listPartIdsByCatalog(
 ): Promise<string[]> {
   return repo.listIdsByCatalog(catalogId);
 }
+
+export async function reassignCatalogPartsSupplier(
+  catalogId: string,
+  supplierId: string,
+  repo: PartAdminRepository = new PartAdminRepository(),
+): Promise<void> {
+  await repo.reassignSupplierForCatalog(catalogId, supplierId);
+}

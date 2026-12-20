@@ -11,6 +11,7 @@ export {
   adminListParts,
   adminUpdatePart,
   listPartIdsByCatalog,
+  reassignCatalogPartsSupplier,
   type AdminPartActionResult,
 } from './service/part-admin-service';
 

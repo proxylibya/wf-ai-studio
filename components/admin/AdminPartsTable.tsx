@@ -14,16 +14,17 @@ import type {
   AdminPartsListResponse,
 } from '../../shared/contracts/index';
 import { PriceCell } from '../parts/PriceCell';
+import { BidiCodeText } from '../ui/BidiCodeText';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
 import { AdminPartFormDialog } from './AdminPartFormDialog';
 
 function buildPartColumns(onEdit: (part: AdminPartItemDto) => void): DataTableColumn<AdminPartItemDto>[] {
   return [
-    { key: 'itemNumber', label: 'رقم الصنف', render: (r) => <span className="font-mono-digits font-medium">{r.itemNumber}</span> },
-    { key: 'itemName', label: 'اسم الصنف', render: (r) => <span className="font-medium">{r.itemName}</span> },
-    { key: 'carModel', label: 'الموديل', render: (r) => <span>{r.carModel ?? '—'}</span> },
-    { key: 'originalNumber', label: 'الرقم الأصلي', render: (r) => <span className="font-mono-digits">{r.originalNumber}</span> },
-    { key: 'type', label: 'النوع', sortable: false, render: (r) => <span>{r.type}</span> },
+    { key: 'itemNumber', label: 'رقم الصنف', render: (r) => <span className="font-mono-digits font-medium" dir="ltr">{r.itemNumber || '—'}</span> },
+    { key: 'itemName', label: 'اسم الصنف', render: (r) => <BidiCodeText text={r.itemName} className="font-medium" /> },
+    { key: 'carModel', label: 'الموديل', render: (r) => <BidiCodeText text={r.carModel ?? '—'} /> },
+    { key: 'originalNumber', label: 'الرقم الأصلي', render: (r) => <span className="font-mono-digits" dir="ltr">{r.originalNumber || '—'}</span> },
+    { key: 'type', label: 'النوع', sortable: false, render: (r) => <BidiCodeText text={r.type || '—'} /> },
     { key: 'supplierName', label: 'المورد', render: (r) => <span>{r.supplierName}</span> },
     {
       key: 'pricePrimary',

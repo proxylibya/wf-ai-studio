@@ -1,6 +1,6 @@
-import { normalizeDigitsAndSpaces } from './text-quality';
+import { normalizeArabicSearchKey, normalizeDigitsAndSpaces } from './text-quality';
 
-type TargetBucket =
+export type TargetBucket =
   | 'itemNumber'
   | 'itemName'
   | 'carModel'
@@ -22,17 +22,23 @@ export interface HeaderMatch {
 }
 
 const EXACT_RULES: Array<{ bucket: TargetBucket; patterns: RegExp[] }> = [
-  { bucket: 'ignore', patterns: [/^م$/i, /^no\.?$/i, /^#$/] },
-  { bucket: 'compoundTypeCountry', patterns: [/الشركة\s*\/\s*البلد/, /النوع\s*\/\s*البلد/] },
+  { bucket: 'ignore', patterns: [/^م$/i, /^no\.?$/i, /^#$/, /^رقم\s*متسلسل$/] },
+  {
+    bucket: 'compoundTypeCountry',
+    patterns: [/الشركه\s*[/\\]\s*البلد/, /النوع\s*[/\\]\s*البلد/, /الشركة\s*[/\\]\s*البلد/],
+  },
   {
     bucket: 'price',
     patterns: [
+      /سعر\s*الخاص/,
+      /سعر\s*البيع/,
       /سعر/,
       /نقدي/,
       /مصرف/,
-      /جملة/,
-      /قطعة/,
+      /جمله/,
+      /قطعه/,
       /خاص/,
+      /القيمه/,
       /cash/i,
       /price/i,
       /bank/i,
@@ -40,35 +46,89 @@ const EXACT_RULES: Array<{ bucket: TargetBucket; patterns: RegExp[] }> = [
   },
   {
     bucket: 'originalNumber',
-    patterns: [/الرقم\s*الأصل/, /رقم\s*أصل/, /رقم\s*القطعة/, /original/i, /\boem\b/i],
+    patterns: [
+      /الرقم\s*التجاري/,
+      /رقم\s*تجاري/,
+      /الرقم\s*الاصل/,
+      /رقم\s*الاصل/,
+      /رقم\s*اصل/,
+      /الرقم\s*المرجعي/,
+      /رقم\s*القطعه/,
+      /original/i,
+      /commercial/i,
+      /\boem\b/i,
+    ],
   },
   {
     bucket: 'itemNumber',
-    patterns: [/رقم\s*الصنف/, /كود\s*الصنف/, /item\s*no/i, /^item$/i, /^code$/i],
+    patterns: [
+      /رمز\s*الصنف/,
+      /رقم\s*الصنف/,
+      /كود\s*الصنف/,
+      /رقم\s*الماده/,
+      /item\s*no/i,
+      /^item$/i,
+      /^code$/i,
+    ],
   },
   {
     bucket: 'itemName',
-    patterns: [/اسم\s*الصنف/, /البيان/, /المادة/, /الصنف/, /item\s*name/i, /^name$/i],
+    patterns: [
+      /اسم\s*الصنف/,
+      /البيان/,
+      /الماده/,
+      /^الصنف$/,
+      /الوصف\s*الفني/,
+      /item\s*name/i,
+      /^name$/i,
+    ],
   },
   {
     bucket: 'carModel',
-    patterns: [/موديل/, /السيارة/, /model/i, /car/i],
+    patterns: [/موديل/, /السياره/, /model/i, /car/i],
   },
   {
     bucket: 'type',
-    patterns: [/النوع/, /الانواع/, /الانو/, /الشركة/, /الماركة/, /البلد/, /^ع$/, /type/i, /brand/i],
+    patterns: [/النوع/, /الانواع/, /الانو/, /الشركه/, /الماركه/, /البلد/, /^ع$/, /type/i, /brand/i],
   },
 ];
 
-function classifyHeaderCell(rawCell: string): TargetBucket | null {
-  const cell = normalizeDigitsAndSpaces(rawCell).replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه');
-  if (cell.length === 0) return null;
+function normalizeHeaderKey(rawCell: string): string {
+  return normalizeArabicSearchKey(rawCell)
+    .replace(/\u0640/g, '')
+    .replace(/\bاال/g, 'ال')
+    .replace(/االصل/g, 'الاصل')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function classifyHeaderCell(rawCell: string): TargetBucket | null {
+  const rawClean = normalizeDigitsAndSpaces(rawCell);
+  const key = normalizeHeaderKey(rawCell);
+  if (key.length === 0) return null;
   for (const rule of EXACT_RULES) {
-    if (rule.patterns.some((p) => p.test(normalizeDigitsAndSpaces(rawCell)) || p.test(cell))) {
+    if (rule.patterns.some((p) => p.test(key) || p.test(rawClean))) {
       return rule.bucket;
     }
   }
   return null;
+}
+
+export function buildBindingsFromLabels(labels: string[]): { bindings: ColumnBinding[]; matchedCount: number; hasNameOrItem: boolean } {
+  const bindings: ColumnBinding[] = [];
+  let matchedCount = 0;
+  for (let c = 0; c < labels.length; c += 1) {
+    const label = normalizeDigitsAndSpaces(labels[c] ?? '');
+    const bucket = classifyHeaderCell(label);
+    if (bucket) {
+      bindings.push({ index: c, bucket, headerLabel: label });
+      if (bucket !== 'ignore') matchedCount += 1;
+    } else {
+      bindings.push({ index: c, bucket: 'ignore', headerLabel: label });
+    }
+  }
+  const hasNameOrItem = bindings.some((b) => b.bucket === 'itemName' || b.bucket === 'itemNumber');
+  return { bindings, matchedCount, hasNameOrItem };
 }
 
 export function detectHeaderInRows(rows: string[][]): HeaderMatch | null {
@@ -76,19 +136,7 @@ export function detectHeaderInRows(rows: string[][]): HeaderMatch | null {
   for (let r = 0; r < scanLimit; r += 1) {
     const row = rows[r];
     if (!row || row.length < 2) continue;
-    const bindings: ColumnBinding[] = [];
-    let matchedCount = 0;
-    for (let c = 0; c < row.length; c += 1) {
-      const label = normalizeDigitsAndSpaces(row[c] ?? '');
-      const bucket = classifyHeaderCell(label);
-      if (bucket) {
-        bindings.push({ index: c, bucket, headerLabel: label });
-        if (bucket !== 'ignore') matchedCount += 1;
-      } else {
-        bindings.push({ index: c, bucket: 'ignore', headerLabel: label });
-      }
-    }
-    const hasNameOrItem = bindings.some((b) => b.bucket === 'itemName' || b.bucket === 'itemNumber');
+    const { bindings, matchedCount, hasNameOrItem } = buildBindingsFromLabels(row);
     if (matchedCount >= 2 && hasNameOrItem) {
       return { rowIndex: r, bindings };
     }

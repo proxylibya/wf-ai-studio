@@ -6,6 +6,7 @@ import type {
   AdminPartPayload,
   AdminPartsListResponse,
   AdminSuppliersListResponse,
+  AdminUpdateCatalogMetadataRequest,
   AdminUpdateUserRequest,
   AdminUserItemDto,
   AdminUsersListResponse,
@@ -36,6 +37,17 @@ export function deleteAdminUserRequest(userId: string): Promise<ApiResponse<Admi
 
 export function fetchAdminFiles(query: Partial<AdminListQuery>): Promise<ApiResponse<AdminFilesListResponse>> {
   return apiJson<AdminFilesListResponse>(`/api/admin/files${buildAdminListSearch(query)}`);
+}
+
+export function updateAdminFileMetadataRequest(
+  catalogId: string,
+  payload: AdminUpdateCatalogMetadataRequest,
+): Promise<ApiResponse<{ id: string; supplierName: string; issuedAt: string | null; firstPageMetadataIncomplete: boolean }>> {
+  return apiJson(`/api/admin/files/${encodeURIComponent(catalogId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
 }
 
 export function deleteAdminFileRequest(catalogId: string): Promise<ApiResponse<{ id: string }>> {

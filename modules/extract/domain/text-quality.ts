@@ -2,31 +2,39 @@ import { TEXT_QUALITY_THRESHOLD } from '../../../shared/constants';
 import type { TextQualityAssessment } from './types';
 
 const ARABIC_INDIC_MAP: Record<string, string> = {
-  '٠': '0',
-  '١': '1',
-  '٢': '2',
-  '٣': '3',
-  '٤': '4',
-  '٥': '5',
-  '٦': '6',
-  '٧': '7',
-  '٨': '8',
-  '٩': '9',
-  '۰': '0',
-  '۱': '1',
-  '۲': '2',
-  '۳': '3',
-  '۴': '4',
-  '۵': '5',
-  '۶': '6',
-  '۷': '7',
-  '۸': '8',
-  '۹': '9',
+  '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4',
+  '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9',
+  '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4',
+  '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9',
 };
 
+const PRESENTATION_LIGATURE_MAP: Record<string, string> = {
+  '\ufef5': 'لآ', '\ufef6': 'لآ', '\ufef7': 'لأ', '\ufef8': 'لأ',
+  '\ufef9': 'لإ', '\ufefa': 'لإ', '\ufefb': 'لا', '\ufefc': 'لا',
+};
+
+export function normalizeArabicUnicode(value: string): string {
+  const mappedLigatures = value.replace(/[\ufef5-\ufefc]/g, (ch) => PRESENTATION_LIGATURE_MAP[ch] ?? ch);
+  const compat = mappedLigatures.normalize('NFKC');
+  return compat
+    .replace(/\u0640/g, '')
+    .replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
+    .replace(/\u00a0/g, ' ');
+}
+
 export function normalizeDigitsAndSpaces(value: string): string {
-  const withLatinDigits = value.replace(/[٠-٩۰-۹]/g, (ch) => ARABIC_INDIC_MAP[ch] ?? ch);
-  return withLatinDigits.replace(/\u200f|\u200e|\u00a0/g, ' ').replace(/[ \t]+/g, ' ').trim();
+  const unicodeClean = normalizeArabicUnicode(value);
+  const withLatinDigits = unicodeClean.replace(/[٠-٩۰-۹]/g, (ch) => ARABIC_INDIC_MAP[ch] ?? ch);
+  return withLatinDigits.replace(/[ \t]+/g, ' ').trim();
+}
+
+export function normalizeArabicSearchKey(value: string): string {
+  return normalizeDigitsAndSpaces(value)
+    .replace(/[إأآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/[\u064b-\u065f]/g, '')
+    .toLowerCase();
 }
 
 function isArabicChar(code: number): boolean {
@@ -43,6 +51,13 @@ function isPrintableAscii(code: number): boolean {
   return code >= 0x21 && code <= 0x7e;
 }
 
+function isGarbledNonAsciiChar(code: number): boolean {
+  if (code === 0xfffd) return true;
+  if (code >= 0xe000 && code <= 0xf8ff) return true;
+  if (code >= 0x0180 && code <= 0x02ff) return true;
+  return code >= 0x0900 && code <= 0x097f;
+}
+
 function isGarbageChar(code: number): boolean {
   if (code === 0xfffd) return true;
   if (code >= 0xe000 && code <= 0xf8ff) return true;
@@ -51,23 +66,35 @@ function isGarbageChar(code: number): boolean {
 }
 
 export function assessPageTextQuality(rawText: string): TextQualityAssessment {
-  const compact = rawText.replace(/\s+/g, '');
+  const normalized = normalizeArabicUnicode(rawText);
+  const compact = normalized.replace(/\s+/g, '');
   const totalChars = compact.length;
   if (totalChars === 0) {
-    return { isAcceptable: false, totalChars: 0, validChars: 0, garbageRatio: 1, validRatio: 0 };
+    return { isAcceptable: false, totalChars: 0, validChars: 0, garbageRatio: 1, validRatio: 0, garbledNonAsciiRatio: 1 };
   }
   let validChars = 0;
   let garbageChars = 0;
+  let nonAsciiChars = 0;
+  let garbledNonAsciiChars = 0;
   for (let i = 0; i < compact.length; i += 1) {
     const code = compact.charCodeAt(i);
     if (isArabicChar(code) || isPrintableAscii(code)) validChars += 1;
     else if (isGarbageChar(code)) garbageChars += 1;
+    if (code > 0x7e) {
+      nonAsciiChars += 1;
+      if (isGarbledNonAsciiChar(code)) garbledNonAsciiChars += 1;
+    }
   }
   const garbageRatio = garbageChars / totalChars;
   const validRatio = validChars / totalChars;
+  const garbledNonAsciiRatio = nonAsciiChars > 0 ? garbledNonAsciiChars / nonAsciiChars : 0;
+  const hasBrokenNonAsciiFont =
+    nonAsciiChars >= TEXT_QUALITY_THRESHOLD.MIN_VALID_CHARS &&
+    garbledNonAsciiRatio > TEXT_QUALITY_THRESHOLD.MAX_GARBLED_NON_ASCII_RATIO;
   const isAcceptable =
     validChars >= TEXT_QUALITY_THRESHOLD.MIN_VALID_CHARS &&
     garbageRatio <= TEXT_QUALITY_THRESHOLD.MAX_GARBAGE_RATIO &&
-    validRatio >= TEXT_QUALITY_THRESHOLD.MIN_VALID_RATIO;
-  return { isAcceptable, totalChars, validChars, garbageRatio, validRatio };
+    validRatio >= TEXT_QUALITY_THRESHOLD.MIN_VALID_RATIO &&
+    !hasBrokenNonAsciiFont;
+  return { isAcceptable, totalChars, validChars, garbageRatio, validRatio, garbledNonAsciiRatio };
 }

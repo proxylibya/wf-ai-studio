@@ -8,6 +8,7 @@ import { PAGE_SIZE_OPTIONS, PART_FAMILIES, type PartFamilyKey } from '../../shar
 import type { GuestPartRowDto, MerchantPartRowDto, PartSearchQuery, PartSortKey, PartsSearchResponse } from '../../shared/contracts/index';
 import { CartButton } from '../parts/CartButton';
 import { PriceCell } from '../parts/PriceCell';
+import { BidiCodeText } from '../ui/BidiCodeText';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
 import { SearchFiltersPanel } from './SearchFiltersPanel';
 
@@ -39,10 +40,10 @@ function buildColumns(
 ): DataTableColumn<PartRow>[] {
   const cols: DataTableColumn<PartRow>[] = [
     { key: 'itemNumber', label: 'رقم الصنف', render: (r) => <span className="font-mono-digits font-medium" dir="ltr">{r.itemNumber || '—'}</span> },
-    { key: 'itemName', label: 'اسم الصنف', render: (r) => <span className="font-medium text-slate-900 dark:text-slate-100">{r.itemName}</span> },
-    { key: 'carModel', label: 'موديل السيارة', render: (r) => <span className="text-slate-600 dark:text-slate-300">{r.carModel ?? '—'}</span> },
+    { key: 'itemName', label: 'اسم الصنف', render: (r) => <BidiCodeText text={r.itemName} className="font-medium text-slate-900 dark:text-slate-100" /> },
+    { key: 'carModel', label: 'موديل السيارة', render: (r) => <BidiCodeText text={r.carModel ?? '—'} className="text-slate-600 dark:text-slate-300" /> },
     { key: 'originalNumber', label: 'الرقم الأصلي', render: (r) => <span className="font-mono-digits text-slate-700 dark:text-slate-300" dir="ltr">{r.originalNumber || '—'}</span> },
-    { key: 'type', label: 'النوع', sortable: false, render: (r) => <span className="text-slate-600 dark:text-slate-300">{r.type || '—'}</span> },
+    { key: 'type', label: 'النوع', sortable: false, render: (r) => <BidiCodeText text={r.type || '—'} className="text-slate-600 dark:text-slate-300" /> },
   ];
   if (viewer === 'merchant') {
     cols.push({
@@ -66,7 +67,10 @@ function FilterToolbarControls({ open, totalCount, onToggle }: { open: boolean; 
         <span>فلترة</span>
         {open ? <ChevronUp className="h-4 w-4" aria-hidden="true" /> : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
       </button>
-      <span className="text-sm text-slate-600 dark:text-slate-300"><span className="font-mono-digits font-semibold">{totalCount}</span> قطعة</span>
+      <span className="inline-flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
+        <span className="font-mono-digits font-semibold" dir="ltr">{totalCount}</span>
+        <span>قطعة</span>
+      </span>
     </div>
   );
 }

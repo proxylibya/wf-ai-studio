@@ -1,0 +1,184 @@
+import { normalizeArabicSearchKey, normalizeDigitsAndSpaces } from './text-quality';
+import type { PdfDocumentMetadata, RawExtractedPage } from './types';
+
+const ARABIC_MONTHS: Record<string, number> = {
+  يناير: 1, فبراير: 2, مارس: 3, ابريل: 4, مايو: 5, يونيو: 6,
+  يوليو: 7, اغسطس: 8, سبتمبر: 9, اكتوبر: 10, نوفمبر: 11, ديسمبر: 12,
+};
+
+const HEADER_HINTS = [
+  'رقم الصنف', 'اسم الصنف', 'الرقم الاصلي', 'البيان', 'المادة',
+  'الشركة', 'السعر', 'نقدي', 'مصرف', 'item', 'price',
+];
+
+const GENERIC_TITLE_PATTERNS: RegExp[] = [
+  /^(?:قائمه|كشف|جدول|نشره|عرض|ملف|تقرير)\s*(?:ال)?(?:اسعار|اصناف|مواد|قطع|بضاعه|مخزون|بيع)/,
+  /^(?:ال)?(?:اسعار|كتالوج|اصناف|مواد|فهرس|جمله|سعر\s*الجمله|اسعار\s*الجمله|قطاعي)$/,
+  /^(?:تاريخ\s*(?:الطباعه|الاصدار|القائمه)|صفحه\s*\d+)/,
+  /^(?:price\s*list|catalog|catalogue|quotation|invoice|items?\s*list)\b/i,
+];
+
+const REVERSED_ARABIC_TA_MARBUTA_RE = /(?:^|\s)ة[\u0621-\u064a]{2,}/;
+const GARBLED_CHARS_RE = /[\u0180-\u02ff\u0900-\u097f\ue000-\uf8ff\ufffd]/;
+const SOFTWARE_NOISE_RE = /^(?:crystal\s*reports|phenix|fastreport|microsoft|excel|word|writer|acrobat|user|admin|administrator|owner|hp|dell|lenovo|report|subitem)\b/i;
+const PATH_OR_UUID_RE = /(?:[a-z]:\\|\/[a-z0-9_.-]+\/|\.(?:fr3|xlsx?|docx?|pdf)$|[0-9a-f]{8}-[0-9a-f]{4}-)/i;
+const PHONE_SEQ_RE = /(?:\+?218[-\s]?|0?9[1-5][-\s]?\d{3}[-\s]?\d{4})/;
+const ADDRESS_HINT_RE = /(?:^|\s)(?:شارع|طريق|منطقه|منطقة|حي|السواني|مقابل|بجانب|قرب)(?:\s|$)/;
+const COMPANY_PREFIX_RE = /(?:شركة|مؤسسة|مكتب|معرض|توكيل|الوكيل|محل|لقطع\s*غيار|لاستيراد|لإستيراد)/;
+
+export function looksLikeTableHeader(line: string): boolean {
+  const key = normalizeArabicSearchKey(line);
+  let hits = 0;
+  for (const hint of HEADER_HINTS) {
+    if (key.includes(normalizeArabicSearchKey(hint))) hits += 1;
+  }
+  return hits >= 2;
+}
+
+export function isGenericDocumentTitle(line: string): boolean {
+  const strippedBrandTail = normalizeArabicSearchKey(line)
+    .replace(/[-–—|]+\s*[a-z0-9\s/_]{1,24}$/i, '')
+    .replace(/[:：\-–—]+/g, ' ')
+    .trim();
+  if (!strippedBrandTail) return true;
+  return GENERIC_TITLE_PATTERNS.some((pattern) => pattern.test(strippedBrandTail));
+}
+
+export function hasGarbledOrReversedArabic(text: string): boolean {
+  return GARBLED_CHARS_RE.test(text) || REVERSED_ARABIC_TA_MARBUTA_RE.test(text);
+}
+
+export function isPlausibleIssueDate(date: Date): boolean {
+  if (Number.isNaN(date.getTime())) return false;
+  const year = date.getUTCFullYear();
+  const maxMs = Date.now() + 30 * 86_400_000;
+  return year >= 2005 && year <= new Date().getUTCFullYear() + 1 && date.getTime() <= maxMs;
+}
+
+export function parseIssueDateFromText(text: string): Date | null {
+  const normalized = normalizeDigitsAndSpaces(text);
+  const iso = /\b(20\d{2})[-/_.](\d{1,2})[-/_.](\d{1,2})\b/.exec(normalized);
+  if (iso?.[1] && iso[2] && iso[3]) {
+    const d = new Date(Date.UTC(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])));
+    if (isPlausibleIssueDate(d)) return d;
+  }
+  const dmy = /\b(\d{1,2})[-/_.](\d{1,2})[-/_.](20\d{2})\b/.exec(normalized);
+  if (dmy?.[1] && dmy[2] && dmy[3]) {
+    const d = new Date(Date.UTC(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1])));
+    if (isPlausibleIssueDate(d)) return d;
+  }
+  const searchKey = normalizeArabicSearchKey(normalized);
+  for (const [name, month] of Object.entries(ARABIC_MONTHS)) {
+    const m = new RegExp(`${name}\\s+(20\\d{2})`).exec(searchKey);
+    if (m?.[1]) {
+      const d = new Date(Date.UTC(Number(m[1]), month - 1, 1));
+      if (isPlausibleIssueDate(d)) return d;
+    }
+  }
+  return null;
+}
+
+export function stripSupplierNoise(line: string): string {
+  return normalizeDigitsAndSpaces(line)
+    .replace(/\b20\d{2}[-/]\d{1,2}[-/]\d{1,2}\b/g, '')
+    .replace(/\b\d{1,2}[-/]\d{1,2}[-/]20\d{2}\b/g, '')
+    .replace(/\+?218[-\s]?\d[\d\s-]{6,}/g, '')
+    .replace(/\b0?9[1-5][-\s]?\d{3}[-\s]?\d{4}\b/g, '')
+    .replace(/^(?:المور[دّ]|الشركة\s*الموردة|اسم\s*الشركة)\s*[:：-]\s*/i, '')
+    .replace(/(?:\s+[-–—]|[-–—]\s+|\|).*$/, '')
+    .trim();
+}
+
+const PARTS_BRAND_ONLY_RE = /^(?:mobis|mando|hi-?q|oem|kjc|han-?auto|korea|china|japan|germany|taiwan|aisin|denso|bosch|valeo|ngk|gates|dayco|genuine|original)$/i;
+
+function isLikelyAddressOrNoise(cleaned: string, rawLine: string): boolean {
+  if (hasGarbledOrReversedArabic(rawLine) || hasGarbledOrReversedArabic(cleaned)) return true;
+  if (SOFTWARE_NOISE_RE.test(cleaned) || PATH_OR_UUID_RE.test(rawLine)) return true;
+  if (PARTS_BRAND_ONLY_RE.test(cleaned)) return true;
+  if (/^\d[\d\s./-]*$/.test(cleaned)) return true;
+  if (!COMPANY_PREFIX_RE.test(cleaned)) {
+    const withoutCities = normalizeArabicSearchKey(cleaned)
+      .replace(/(?:^|\s)(?:طرابلس|بنغازي|مصراته|البيضاء|الزاويه|سبها|زليتن|الخمس|السواني|شارع|الكنيسه|منطقه|طريق|حي|مقابل|بجانب)(?=\s|$)/g, ' ')
+      .trim();
+    if (withoutCities.length < 3) return true;
+    if ((ADDRESS_HINT_RE.test(cleaned) || PHONE_SEQ_RE.test(rawLine)) && withoutCities.length < 5) {
+      return true;
+    }
+  }
+  return !/[\u0600-\u06ff]{2,}|[A-Za-z]{3,}/.test(cleaned);
+}
+
+export function validateSupplierCandidate(rawLine: string): { valid: string | null; rejectedTitle: string | null } {
+  const normalized = normalizeDigitsAndSpaces(rawLine);
+  if (!normalized || looksLikeTableHeader(normalized)) return { valid: null, rejectedTitle: null };
+  if (/^(?:إصدار|اصدار|تاريخ|التاريخ|طبع\s*بتاريخ|ت\.\s*الطباعة|صفحة|page\b)/i.test(normalized)) {
+    return { valid: null, rejectedTitle: null };
+  }
+  const cleaned = stripSupplierNoise(normalized);
+  if (cleaned.length < 3) return { valid: null, rejectedTitle: null };
+  if (isGenericDocumentTitle(cleaned) || isGenericDocumentTitle(normalized)) {
+    return { valid: null, rejectedTitle: cleaned };
+  }
+  if (isLikelyAddressOrNoise(cleaned, normalized)) return { valid: null, rejectedTitle: null };
+  return { valid: cleaned, rejectedTitle: null };
+}
+
+export function extractDateFromFooters(pages: RawExtractedPage[]): Date | null {
+  const lastPage = pages[pages.length - 1];
+  const firstPage = pages[0];
+  const candidatePool = [
+    ...(firstPage?.footerLines ?? []),
+    ...(lastPage?.footerLines ?? []),
+    ...(firstPage?.lines.slice(-6) ?? []),
+    ...(lastPage?.lines.slice(-6) ?? []),
+  ];
+  for (const line of candidatePool) {
+    const parsed = parseIssueDateFromText(line);
+    if (parsed) return parsed;
+  }
+  return null;
+}
+
+export function extractFromPdfInfo(pdfInfo: PdfDocumentMetadata | null | undefined): {
+  supplier: string | null;
+  issuedAt: Date | null;
+} {
+  if (!pdfInfo) return { supplier: null, issuedAt: null };
+  const dateCandidate =
+    (pdfInfo.creationDate && isPlausibleIssueDate(pdfInfo.creationDate) ? pdfInfo.creationDate : null) ??
+    (pdfInfo.modDate && isPlausibleIssueDate(pdfInfo.modDate) ? pdfInfo.modDate : null);
+  let supplier: string | null = null;
+  for (const text of [pdfInfo.title, pdfInfo.author]) {
+    if (!text) continue;
+    const checked = validateSupplierCandidate(text);
+    if (checked.valid && /[\u0600-\u06ff]{3,}/.test(checked.valid)) {
+      supplier = checked.valid;
+      break;
+    }
+  }
+  return { supplier, issuedAt: dateCandidate };
+}
+
+export function extractFromFilenameFallback(filename: string | undefined): {
+  supplier: string | null;
+  issuedAt: Date | null;
+} {
+  if (!filename) return { supplier: null, issuedAt: null };
+  const base = filename.replace(/\.[a-z0-9]{2,5}$/i, '');
+  const withoutHashes = base
+    .replace(/[_-][0-9a-f]{8}(?:-[0-9a-f]{4}){0,4}$/i, '')
+    .replace(/[_-][0-9a-f]{6,}$/i, '')
+    .replace(/_/g, ' ')
+    .trim();
+  const issuedAt = parseIssueDateFromText(withoutHashes);
+  const nameOnly = withoutHashes
+    .replace(/\b20\d{2}[-/_. ]\d{1,2}[-/_. ]\d{1,2}\b/g, ' ')
+    .replace(/\b\d{1,2}[-/_. ]\d{1,2}[-/_. ]20\d{2}\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const hasArabic = /[\u0600-\u06ff]{3,}/.test(nameOnly);
+  const hasUpperCode = /\b[A-Z][A-Z0-9-]{2,}\b/.test(nameOnly);
+  if (!hasArabic && !hasUpperCode) return { supplier: null, issuedAt };
+  const checked = validateSupplierCandidate(nameOnly);
+  return { supplier: checked.valid, issuedAt };
+}

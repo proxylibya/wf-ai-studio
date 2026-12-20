@@ -207,4 +207,17 @@ export class PartAdminRepository {
       return [...partsMap.values()].filter((p) => p.catalogId === catalogId).map((p) => p.id);
     }
   }
+
+  async reassignSupplierForCatalog(catalogId: string, supplierId: string): Promise<void> {
+    try {
+      const db = getDb();
+      await db.update(parts).set({ supplierId, updatedAt: new Date() }).where(eq(parts.catalogId, catalogId));
+    } catch {
+      const partsMap = readGlobalMap<PartRecord>('__wafarParts');
+      const now = new Date();
+      for (const [id, part] of partsMap.entries()) {
+        if (part.catalogId === catalogId) partsMap.set(id, { ...part, supplierId, updatedAt: now });
+      }
+    }
+  }
 }

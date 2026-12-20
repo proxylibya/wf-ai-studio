@@ -1,9 +1,13 @@
 import { detectHeaderInRows, isRepeatedHeaderRow, type ColumnBinding } from './header-detector';
+import { extractOemFromText } from './oem-extractor';
 import { normalizeDigitsAndSpaces } from './text-quality';
 import type { NormalizedColumnRow, RawExtractedPage, RawPriceCandidate } from './types';
 
 const SUMMARY_PREFIX_RE = /^(?:الإجمالي|الاجمالي|المجموع|صفحة|total|page)(?:\s|$|[:：-])/i;
-const OE_TOKEN_RE = /\b([A-Z0-9]{2,6}[-]?[A-Z0-9]{3,10})\b/;
+
+function stripCellQuotes(raw: string): string {
+  return normalizeDigitsAndSpaces(raw).replace(/^['"«»]+|['"«»]+$/g, '').trim();
+}
 
 function isSummaryOrBlankRow(row: string[]): boolean {
   const nonEmpty = row.map(normalizeDigitsAndSpaces).filter((c) => c.length > 0);
@@ -13,25 +17,25 @@ function isSummaryOrBlankRow(row: string[]): boolean {
 }
 
 function splitCompoundTypeAndCountry(value: string): string {
-  const cleaned = normalizeDigitsAndSpaces(value);
+  const cleaned = stripCellQuotes(value);
   return cleaned.replace(/\s*\/\s*/g, ' - ');
 }
 
 function splitCondensedDescription(rawDesc: string, row: { itemName: string; originalNumber: string; type: string }): void {
-  const parts = rawDesc.split(/\s*[|/\\–—]\s*/).map((p) => p.trim()).filter(Boolean);
+  const parts = rawDesc.split(/\s*[|\\–—]\s*|\s+\/\s+/).map((p) => p.trim()).filter(Boolean);
   if (parts.length >= 2) {
     row.itemName = parts[0] ?? rawDesc;
     for (const extra of parts.slice(1)) {
       if (!row.originalNumber && /^[A-Z0-9-]{5,}$/i.test(extra)) row.originalNumber = extra;
       else if (!row.type) row.type = extra;
     }
-    return;
+    if (row.originalNumber) return;
   }
-  const oeMatch = OE_TOKEN_RE.exec(rawDesc);
-  if (!row.originalNumber && oeMatch?.[1] && /\d/.test(oeMatch[1]) && oeMatch[1].length >= 6) {
-    row.originalNumber = oeMatch[1];
-    row.itemName = normalizeDigitsAndSpaces(rawDesc.replace(oeMatch[1], ''));
-  } else {
+  const oemRes = extractOemFromText(row.itemName || rawDesc);
+  if (!row.originalNumber && oemRes.originalNumber) {
+    row.originalNumber = oemRes.originalNumber;
+    row.itemName = oemRes.remainingText || rawDesc;
+  } else if (!row.itemName) {
     row.itemName = rawDesc;
   }
 }
@@ -41,6 +45,7 @@ function mapRowWithBindings(
   bindings: ColumnBinding[],
   pageNumber: number,
   rowNumber: number,
+  meta: { rawText?: string; mergedLineCount?: number; sourceRowNumbers?: number[]; sectionContext?: string | undefined },
 ): NormalizedColumnRow {
   const acc: NormalizedColumnRow = {
     pageNumber,
@@ -51,15 +56,19 @@ function mapRowWithBindings(
     originalNumber: '',
     type: '',
     priceCandidates: [],
+    sectionContext: meta.sectionContext,
+    rawText: meta.rawText,
+    mergedLineCount: meta.mergedLineCount,
+    sourceRowNumbers: meta.sourceRowNumbers,
   };
   for (const b of bindings) {
     const val = normalizeDigitsAndSpaces(rawRow[b.index] ?? '');
     if (!val || b.bucket === 'ignore') continue;
-    if (b.bucket === 'itemNumber') acc.itemNumber = acc.itemNumber || val;
+    if (b.bucket === 'itemNumber') acc.itemNumber = acc.itemNumber || stripCellQuotes(val);
     else if (b.bucket === 'itemName') acc.itemName = acc.itemName ? `${acc.itemName} ${val}` : val;
-    else if (b.bucket === 'carModel') acc.carModel = acc.carModel || val;
-    else if (b.bucket === 'originalNumber') acc.originalNumber = acc.originalNumber || val;
-    else if (b.bucket === 'type') acc.type = acc.type ? `${acc.type} ${val}` : val;
+    else if (b.bucket === 'carModel') acc.carModel = acc.carModel || stripCellQuotes(val);
+    else if (b.bucket === 'originalNumber') acc.originalNumber = acc.originalNumber || stripCellQuotes(val);
+    else if (b.bucket === 'type') acc.type = acc.type ? `${acc.type} ${stripCellQuotes(val)}` : stripCellQuotes(val);
     else if (b.bucket === 'compoundTypeCountry') acc.type = acc.type || splitCompoundTypeAndCountry(val);
     else if (b.bucket === 'price') {
       const candidate: RawPriceCandidate = { label: b.headerLabel || null, rawValue: val };
@@ -93,7 +102,12 @@ export function normalizeColumns(pages: RawExtractedPage[]): NormalizedColumnRow
       if (!rawRow || isSummaryOrBlankRow(rawRow) || isRepeatedHeaderRow(rawRow, bindings)) {
         continue;
       }
-      const mapped = mapRowWithBindings(rawRow, bindings, page.pageNumber, i + 1);
+      const mapped = mapRowWithBindings(rawRow, bindings, page.pageNumber, i + 1, {
+        rawText: page.rawRowTexts?.[i] ?? rawRow.join(' | '),
+        mergedLineCount: page.mergedCounts?.[i] ?? 1,
+        sourceRowNumbers: page.sourceRowNumbersList?.[i] ?? [i + 1],
+        sectionContext: page.sectionContexts?.[i],
+      });
       if (meetsMinimumRowRule(mapped)) {
         result.push(mapped);
       }
