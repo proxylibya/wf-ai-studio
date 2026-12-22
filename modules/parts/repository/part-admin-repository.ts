@@ -4,9 +4,13 @@ import { getDb } from '../../../db/client';
 import { catalogs, parts, suppliers } from '../../../db/schema/index';
 import type { AdminListQuery, AdminPartItemDto } from '../../../shared/contracts/index';
 import { PartFamilyKeySchema } from '../../../shared/contracts/index';
+import { handleRepositoryFallback } from '../../../shared/db-fallback';
+import { createLogger } from '../../../shared/logger';
 import type { PartRecord } from '../domain/price-dto';
 import { readGlobalMap } from '../domain/search-memory';
 import { buildPartSortOrder } from './part-search-repository';
+
+const logger = createLogger('part-admin-repository');
 
 export interface AdminPartMutationValues {
   catalogId: string;
@@ -132,7 +136,8 @@ export class PartAdminRepository {
           .where(whereClause).orderBy(...buildAdminPartOrder(query.sort, query.dir)).limit(query.pageSize).offset(offset),
       ]);
       return { items: dataRows.map(toAdminPartDto), totalCount: countRows[0]?.total ?? 0 };
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'parts.adminList', err);
       return listMemoryAdminParts(query);
     }
   }
@@ -145,7 +150,8 @@ export class PartAdminRepository {
         .from(parts).innerJoin(catalogs, eq(parts.catalogId, catalogs.id)).innerJoin(suppliers, eq(parts.supplierId, suppliers.id))
         .where(eq(parts.id, id)).limit(1);
       return rows[0] ? toAdminPartDto(rows[0]) : null;
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'parts.adminFindById', err);
       const part = readGlobalMap<PartRecord>('__wafarParts').get(id);
       if (!part) return null;
       const cat = readGlobalMap<{ originalFilename: string }>('__wafarCatalogs').get(part.catalogId);
@@ -161,7 +167,8 @@ export class PartAdminRepository {
       const created = rows[0];
       if (!created) throw new Error('Failed to create manual part');
       return created.id;
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'parts.adminInsertManual', err);
       const partsMap = (globalThis.__wafarParts ??= new Map<string, PartRecord>());
       const id = crypto.randomUUID();
       const now = new Date();
@@ -183,7 +190,8 @@ export class PartAdminRepository {
       const db = getDb();
       const updated = await db.update(parts).set({ ...input, updatedAt: new Date() }).where(eq(parts.id, id)).returning({ id: parts.id });
       return updated.length > 0;
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'parts.adminUpdate', err);
       const partsMap = (globalThis.__wafarParts ??= new Map<string, PartRecord>());
       const current = partsMap.get(id);
       if (!current) return false;
@@ -202,7 +210,8 @@ export class PartAdminRepository {
       const db = getDb();
       const rows = await db.select({ id: parts.id }).from(parts).where(eq(parts.catalogId, catalogId));
       return rows.map((r) => r.id);
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'parts.adminListIdsByCatalog', err);
       const partsMap = readGlobalMap<PartRecord>('__wafarParts');
       return [...partsMap.values()].filter((p) => p.catalogId === catalogId).map((p) => p.id);
     }
@@ -212,7 +221,8 @@ export class PartAdminRepository {
     try {
       const db = getDb();
       await db.update(parts).set({ supplierId, updatedAt: new Date() }).where(eq(parts.catalogId, catalogId));
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'parts.adminReassignSupplier', err);
       const partsMap = readGlobalMap<PartRecord>('__wafarParts');
       const now = new Date();
       for (const [id, part] of partsMap.entries()) {

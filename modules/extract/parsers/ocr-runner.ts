@@ -96,6 +96,14 @@ export const runLocalTesseractOcr: OcrRunner = async ({ pageNumber, pdfBytes, im
 
 export const runHybridOcr: OcrRunner = async ({ pageNumber, pdfBytes, imageBytesList }) => {
   const singlePagePdf = await extractPdfPageSlice(pdfBytes, [pageNumber]);
+  const localAvailable = await hasLocalTesseractBinary();
+  if (!localAvailable) {
+    if (!isGeminiVisionConfigured()) {
+      throw new Error(`محرك OCR المحلي (Tesseract) غير متوفر ولم يتم تفعيل البديل البصري السحابي لمعالجة الصفحة ${pageNumber}`);
+    }
+    logger.info('Local Tesseract unavailable; using Gemini Vision OCR for page', { pageNumber });
+    return extractPdfPageViaGeminiVision({ pageNumber, pagePdfBytes: singlePagePdf });
+  }
   try {
     return await runLocalTesseractOcr({ pageNumber: 1, pdfBytes: singlePagePdf, imageBytesList });
   } catch (localErr: unknown) {
@@ -147,8 +155,10 @@ export async function extractHeaderMetadataWithFallback(input: {
     if (input.customRunner) {
       return await input.customRunner({ croppedPdfBytes, filename: input.filename });
     }
-    const localResult = await tryLocalCroppedHeaderTesseract(croppedPdfBytes);
-    if (localResult) return localResult;
+    if (await hasLocalTesseractBinary()) {
+      const localResult = await tryLocalCroppedHeaderTesseract(croppedPdfBytes);
+      if (localResult) return localResult;
+    }
     if (!isGeminiVisionConfigured()) return null;
     return await extractHeaderMetadataViaGeminiVision({ croppedPdfBytes, filename: input.filename });
   } catch (err: unknown) {

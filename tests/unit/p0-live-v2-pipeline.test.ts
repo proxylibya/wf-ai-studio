@@ -1,7 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CatalogRepository, uploadCatalog, type CatalogStorage } from '../../modules/catalogs/index';
+import {
+  CatalogRepository,
+  claimAndProcessPendingCatalogTask,
+  listMyCatalogs,
+  uploadCatalog,
+  type CatalogStorage,
+} from '../../modules/catalogs/index';
 import { searchParts } from '../../modules/parts/index';
 
 vi.mock('../../modules/users/index', () => ({
@@ -56,8 +62,11 @@ describe('P0 live pipeline unified with V2 extraction engine', () => {
     );
     expect(upload.ok).toBe(true);
     if (!upload.ok) return;
-    expect(upload.catalog.status).toBe('completed');
-    expect(upload.catalog.partsCount).toBe(4044);
+    expect(upload.catalog.status).toBe('uploaded');
+    expect(await claimAndProcessPendingCatalogTask(repo, storage, { headerMetadataOcrRunner: async () => null })).toBe(true);
+    const completed = (await listMyCatalogs('u-p0', repo)).items.find((c) => c.id === upload.catalog.id);
+    expect(completed?.status).toBe('completed');
+    expect(completed?.partsCount).toBe(4044);
 
     const partsMap = globalThis.__wafarParts;
     expect(partsMap?.size).toBe(4044);

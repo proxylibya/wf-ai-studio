@@ -1,6 +1,10 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { getDb } from '../../../db/client';
 import { catalogs, parts } from '../../../db/schema/index';
+import { handleRepositoryFallback } from '../../../shared/db-fallback';
+import { createLogger } from '../../../shared/logger';
+
+const logger = createLogger('search-index-repository');
 
 declare global {
   var __wafarSearchIndexedCatalogs: Map<string, number> | undefined;
@@ -48,7 +52,8 @@ export class SearchIndexRepository {
       const total = rows[0]?.total ?? 0;
       memoryIndexedCatalogs.set(catalogId, total);
       return total;
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'search.indexCatalog', err);
       const existing = memoryIndexedCatalogs.get(catalogId) ?? 0;
       memoryIndexedCatalogs.set(catalogId, existing);
       return existing;
@@ -56,12 +61,13 @@ export class SearchIndexRepository {
   }
 
   async unindexCatalog(catalogId: string): Promise<void> {
-    memoryIndexedCatalogs.delete(catalogId);
     try {
       const db = getDb();
       await db.execute(sql`ANALYZE parts`);
-    } catch {
-      // Memory index already cleared when PostgreSQL is offline
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'search.unindexCatalog', err);
+    } finally {
+      memoryIndexedCatalogs.delete(catalogId);
     }
   }
 

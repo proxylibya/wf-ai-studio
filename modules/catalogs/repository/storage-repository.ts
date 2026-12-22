@@ -1,3 +1,4 @@
+import { handleRepositoryFallback } from '../../../shared/db-fallback';
 import { getEnv } from '../../../shared/env';
 import { createLogger } from '../../../shared/logger';
 import { buildSignedS3Request, type S3SignedRequestInput } from './s3-signer';
@@ -55,7 +56,7 @@ async function putObjectWithFallback(key: string, bytes: Uint8Array, contentType
     }
     if (!res.ok) throw new Error(`S3 PUT failed with status ${res.status}`);
   } catch (err: unknown) {
-    logger.warn('S3 endpoint unavailable, using in-memory fallback storage', { key, reason: err instanceof Error ? err.message : 'unknown' });
+    handleRepositoryFallback(logger, 'storage.putObject', err);
     memoryObjects.set(key, new Uint8Array(bytes));
   }
 }
@@ -65,10 +66,11 @@ async function hasObjectWithFallback(key: string): Promise<boolean> {
     const res = await sendS3('HEAD', key);
     if (res.ok) return true;
     if (res.status === 404) return false;
-  } catch {
-    // Fallback below when MinIO is unreachable
+    throw new Error(`S3 HEAD failed with status ${res.status}`);
+  } catch (err: unknown) {
+    handleRepositoryFallback(logger, 'storage.hasObject', err);
+    return memoryObjects.has(key);
   }
-  return memoryObjects.has(key);
 }
 
 async function getObjectWithFallback(key: string): Promise<Uint8Array | null> {
@@ -76,19 +78,22 @@ async function getObjectWithFallback(key: string): Promise<Uint8Array | null> {
     const res = await sendS3('GET', key);
     if (res.ok) return new Uint8Array(await res.arrayBuffer());
     if (res.status === 404) return null;
-  } catch {
-    // Fallback below when MinIO is unreachable
+    throw new Error(`S3 GET failed with status ${res.status}`);
+  } catch (err: unknown) {
+    handleRepositoryFallback(logger, 'storage.getObject', err);
+    const mem = memoryObjects.get(key);
+    return mem ? new Uint8Array(mem) : null;
   }
-  const mem = memoryObjects.get(key);
-  return mem ? new Uint8Array(mem) : null;
 }
 
 async function deleteObjectWithFallback(key: string): Promise<void> {
-  memoryObjects.delete(key);
   try {
-    await sendS3('DELETE', key);
-  } catch {
-    // Ignored when using memory fallback
+    const res = await sendS3('DELETE', key);
+    if (!res.ok && res.status !== 404) throw new Error(`S3 DELETE failed with status ${res.status}`);
+  } catch (err: unknown) {
+    handleRepositoryFallback(logger, 'storage.deleteObject', err);
+  } finally {
+    memoryObjects.delete(key);
   }
 }
 

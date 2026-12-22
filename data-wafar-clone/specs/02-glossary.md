@@ -125,8 +125,8 @@
 | `purgeExpiredCatalogs` | catalogs | حذف الكتالوجات المتجاوزة 90 يومًا من `uploadedAt` منطقيًا وسحب فهرستها وتنظيف السلة باستثناء الكتالوج اليدوي (F13) |
 | `runDailyRetention` | catalogs (`workers/catalog-worker.ts`) | تشغيل وجدولة مهمة الاحتفاظ اليومية المتكررة داخل عامل الكتالوجات (F13) |
 | `signUpMerchant` / `signInWithScope` / `forgotPasswordFlow` | auth | تدفقات إنشاء الحساب والدخول بنطاق الجلسة واستعادة كلمة المرور (F01–F03) |
-| `ensureSeedAdminAccount` / `getSessionFromCookieHeader` / `issueSession` | auth | بذر اعتماد الأدمن واستخراج الجلسة من الكوكي وإصدار جلسة خادمية |
-| `ensureSeedAdminUser` | users | ضمان وجود سجل مستخدم الأدمن المبذور (F12/D-010) |
+| `ensureSeedAdminAccount` / `ensureSeedDevAccount` / `getSessionFromCookieHeader` / `issueSession` | auth | بذر اعتماد الأدمن والمطور واستخراج الجلسة من الكوكي وإصدار جلسة خادمية |
+| `ensureSeedAdminUser` / `ensureSeedDevUser` | users | ضمان وجود سجل مستخدم الأدمن المبذور وحساب المطور التاجر |
 
 ## مكوّنات الواجهة
 

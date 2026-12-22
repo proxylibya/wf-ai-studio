@@ -42,17 +42,24 @@ export function CatalogStatusCell({
 }) {
   const meta = STATUS_META[status];
   return (
-    <div className="inline-flex items-center gap-2">
-      <span
-        title={errorText ?? undefined}
-        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium ${meta.cls}`}
-      >
-        <StatusIcon status={status} />
-        <span>{meta.label}</span>
-      </span>
-      {incompleteFlag ? (
-        <span title="بيانات الصفحة الأولى غير مكتملة" aria-label="بيانات الصفحة الأولى غير مكتملة">
-          <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+    <div className="inline-flex flex-col items-start gap-1">
+      <div className="inline-flex items-center gap-2">
+        <span
+          title={errorText ?? undefined}
+          className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium ${meta.cls}`}
+        >
+          <StatusIcon status={status} />
+          <span>{meta.label}</span>
+        </span>
+        {incompleteFlag ? (
+          <span title="بيانات الصفحة الأولى غير مكتملة" aria-label="بيانات الصفحة الأولى غير مكتملة">
+            <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+          </span>
+        ) : null}
+      </div>
+      {status === 'failed' && errorText ? (
+        <span className="max-w-[260px] text-[11px] leading-snug text-red-700 dark:text-red-300">
+          {errorText}
         </span>
       ) : null}
     </div>

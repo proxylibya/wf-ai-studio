@@ -31,6 +31,8 @@ export async function extractParts(input: ExtractFileInput): Promise<ExtractedCa
         filename: input.filename,
         hasCustomOcrRunner: Boolean(input.ocrRunner),
         headerMetadataOcrRunner: input.headerMetadataOcrRunner,
+        onOcrProgress: input.onOcrProgress,
+        ocrDeadlineMs: input.ocrDeadlineMs,
       });
     default: {
       const exhaustive: never = input.fileType;

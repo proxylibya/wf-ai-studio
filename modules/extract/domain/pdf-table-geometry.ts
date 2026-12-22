@@ -221,6 +221,23 @@ function finalizeRows(headerLines: string[], headerCells: string[], stitched: Pe
   return { lines, rows, rawRowTexts, mergedCounts, sourceRowNumbersList, sectionContexts };
 }
 
+function pickPageBoundaries(
+  headerMatch: ReturnType<typeof findHeaderInBands>,
+  fallbackBoundaries: ColumnBoundary[] | null,
+  inferred: ReturnType<typeof inferDataDrivenBoundaries>,
+): { rawBoundaries: ColumnBoundary[] | null; keptFallback: boolean } {
+  if (
+    fallbackBoundaries &&
+    headerMatch &&
+    fallbackBoundaries.length > headerMatch.boundaries.length &&
+    fallbackBoundaries.some((b) => b.bucket === 'price') &&
+    !headerMatch.boundaries.some((b) => b.bucket === 'price')
+  ) {
+    return { rawBoundaries: fallbackBoundaries, keptFallback: true };
+  }
+  return { rawBoundaries: headerMatch?.boundaries ?? fallbackBoundaries ?? inferred?.boundaries ?? null, keptFallback: false };
+}
+
 export function extractGeometricTablePage(
   tokens: PositionedToken[],
   fallbackBoundaries: ColumnBoundary[] | null,
@@ -228,7 +245,7 @@ export function extractGeometricTablePage(
   const bands = groupTokensIntoBands(tokens);
   const headerMatch = findHeaderInBands(bands);
   const inferred = !headerMatch && !fallbackBoundaries ? inferDataDrivenBoundaries(bands) : null;
-  const rawBoundaries = headerMatch?.boundaries ?? fallbackBoundaries ?? inferred?.boundaries ?? null;
+  const { rawBoundaries, keptFallback } = pickPageBoundaries(headerMatch, fallbackBoundaries, inferred);
   if (!rawBoundaries) {
     const lines = bands.map((b) => joinCellTokensRtl(b.tokens)).filter(Boolean);
     const rows = bands.map((b) => splitBandByGaps(b.tokens).map((g) => joinCellTokensRtl(g)));
@@ -244,8 +261,8 @@ export function extractGeometricTablePage(
   const boundaries = splitWideItemNameBoundaries(refineBoundariesWithData(rawBoundaries, dataBands), dataBands);
   const initialContext = extractInitialSectionContext(preHeaderBands);
   const stitched = stitchContinuationBands(buildPendingEntries(dataBands, boundaries, initialContext));
-  const splitChanged = boundaries.length !== rawBoundaries.length;
-  const headerCells = splitChanged
+  const useLabels = keptFallback || boundaries.length !== rawBoundaries.length;
+  const headerCells = useLabels
     ? boundaries.map((b) => b.headerLabel)
     : (headerMatch?.headerCells ?? inferred?.headerCells ?? boundaries.map((b) => b.headerLabel));
   return { page: finalizeRows(headerLines, headerCells, stitched), boundaries };

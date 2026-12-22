@@ -32,15 +32,20 @@ interface ResolvedDate {
   source: MetadataSource | null;
 }
 
-function collectPreHeaderLines(firstPage: RawExtractedPage): string[] {
+function collectPreHeaderLines(firstPage: RawExtractedPage): { lines: string[]; skippedGarbled: boolean } {
   const preHeader: string[] = [];
+  let skippedGarbled = false;
   for (const rawLine of firstPage.lines.slice(0, 12)) {
     const line = normalizeDigitsAndSpaces(rawLine);
-    if (!line || hasGarbledOrReversedArabic(line)) continue;
+    if (!line) continue;
+    if (hasGarbledOrReversedArabic(line)) {
+      skippedGarbled = true;
+      continue;
+    }
     if (looksLikeTableHeader(line)) break;
     preHeader.push(line);
   }
-  return preHeader;
+  return { lines: preHeader, skippedGarbled };
 }
 
 function pickLayer1Supplier(lines: string[]): ResolvedSupplier {
@@ -149,17 +154,18 @@ export function extractFirstPageMetadata(
       rejectedTitleCandidate: null,
     };
   }
-  const topLines = collectPreHeaderLines(firstPage);
+  const { lines: topLines, skippedGarbled } = collectPreHeaderLines(firstPage);
   const pdfInfoResult = extractFromPdfInfo(options.pdfInfo);
   const filenameResult = extractFromFilenameFallback(options.filename);
   const supplier = resolveSupplierLayers(topLines, options, pdfInfoResult, filenameResult);
   const date = resolveIssueDateLayers(topLines, pages, options, pdfInfoResult, filenameResult);
   const headerImageDetected = Boolean(firstPage.hasHeaderImage);
   const hasLowConfidenceFallback = supplier.source === 'filename-fallback' || date.source === 'filename-fallback';
+  const garbledUnresolved = skippedGarbled && (supplier.name === null || supplier.source === 'filename-fallback');
   return {
     rawSupplierName: supplier.name,
     issuedAt: date.issuedAt,
-    firstPageMetadataIncomplete: supplier.name === null || date.issuedAt === null || hasLowConfidenceFallback,
+    firstPageMetadataIncomplete: supplier.name === null || date.issuedAt === null || hasLowConfidenceFallback || garbledUnresolved,
     supplierConfidence: supplier.confidence,
     supplierSource: supplier.source,
     issuedAtConfidence: date.confidence,

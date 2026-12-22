@@ -1,7 +1,9 @@
-import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { getDb } from '../../../db/client';
 import { catalogs, parts, suppliers } from '../../../db/schema/index';
 import type { AdminListQuery } from '../../../shared/contracts/index';
+import { handleRepositoryFallback } from '../../../shared/db-fallback';
+import { createLogger } from '../../../shared/logger';
 import {
   listMemoryAdminSuppliers,
   memorySuppliers,
@@ -13,6 +15,8 @@ import {
 } from './supplier-memory-store';
 
 export type { AdminSupplierRow, SupplierRecord };
+
+const logger = createLogger('supplier-repository');
 
 export class SupplierRepository {
   async findOrCreateByName(normalizedName: string): Promise<SupplierRecord> {
@@ -27,7 +31,8 @@ export class SupplierRepository {
       const inserted = await db.insert(suppliers).values({ name: normalizedName }).returning();
       if (!inserted[0]) throw new Error('Failed to insert supplier');
       return inserted[0];
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'suppliers.findOrCreateByName', err);
       return upsertMemorySupplier(normalizedName);
     }
   }
@@ -44,7 +49,8 @@ export class SupplierRepository {
         .where(inArray(suppliers.id, unique));
       for (const row of rows) map.set(row.id, row.name);
       return map;
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'suppliers.findNamesByIds', err);
       for (const id of unique) {
         const mem = memorySuppliers.get(id);
         if (mem) map.set(id, mem.name);
@@ -57,11 +63,12 @@ export class SupplierRepository {
     try {
       const db = getDb();
       const rows = await db
-        .select({ total: count() })
+        .select({ total: sql<number>`count(*)::int` })
         .from(suppliers)
         .where(isNull(suppliers.mergedIntoId));
-      return rows[0]?.total ?? 0;
-    } catch {
+      return Number(rows[0]?.total ?? 0);
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'suppliers.countActive', err);
       let total = 0;
       for (const s of memorySuppliers.values()) {
         if (s.mergedIntoId === null) total += 1;
@@ -78,7 +85,8 @@ export class SupplierRepository {
         .from(suppliers)
         .where(isNull(suppliers.mergedIntoId))
         .orderBy(suppliers.name);
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'suppliers.listActiveOptions', err);
       return [...memorySuppliers.values()]
         .filter((s) => s.mergedIntoId === null)
         .map((s) => ({ id: s.id, name: s.name }))
@@ -110,7 +118,8 @@ export class SupplierRepository {
           partsCount: partMap.get(s.id) ?? 0,
         }));
       return sortAndPaginateSuppliers(filtered, query);
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'suppliers.listAdmin', err);
       return listMemoryAdminSuppliers(query);
     }
   }
@@ -120,7 +129,8 @@ export class SupplierRepository {
       const db = getDb();
       const rows = await db.select().from(suppliers).where(eq(suppliers.id, id)).limit(1);
       return rows[0] ?? null;
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'suppliers.findById', err);
       return memorySuppliers.get(id) ?? null;
     }
   }
@@ -147,7 +157,8 @@ export class SupplierRepository {
           .where(eq(parts.supplierId, sourceId));
         return true;
       });
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'suppliers.mergeSuppliers', err);
       return mergeMemorySuppliers(sourceId, targetId);
     }
   }

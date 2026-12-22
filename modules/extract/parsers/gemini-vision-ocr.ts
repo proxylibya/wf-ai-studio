@@ -7,6 +7,21 @@ import type { HeaderOcrMetadataResult } from '../domain/types';
 const logger = createLogger('extract-gemini-vision');
 const GEMINI_OCR_MODEL = 'gemini-helium';
 const MAX_RETRY_ATTEMPTS = 3;
+const PER_CALL_TIMEOUT_MS = 45_000;
+
+async function withTimeout<T>(label: string, ms: number, promise: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`DEADLINE_EXCEEDED: تجاوزت مهلة ${label} (${Math.round(ms / 1000)} ث)`)), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 const PageVisionResponseSchema = z.object({
   headerLines: z.array(z.string()).default([]),
@@ -112,17 +127,21 @@ export async function extractPdfPageViaGeminiVision(input: {
     'ضع سطور الترويسة فوق الجدول في headerLines وسطور التذييل/التاريخ أسفل الجدول في footerLines.',
   ].join(' ');
   const raw = await runWithBackoff(`صفحة ${input.pageNumber}`, async () => {
-    const interaction = await ai.interactions.create({
-      model: GEMINI_OCR_MODEL,
-      input: [
-        { type: 'document', mime_type: 'application/pdf', data: toBase64Pdf(input.pagePdfBytes) },
-        { type: 'text', text: prompt },
-      ],
-      system_instruction: 'أنت محرك OCR دقيق لجداول قطع غيار السيارات العربية والإنجليزية. أرجع JSON فقط دون شرح.',
-      generation_config: { thinking_level: 'low' },
-      response_format: { type: 'text', mime_type: 'application/json', schema: PAGE_JSON_SCHEMA },
-      store: false,
-    });
+    const interaction = await withTimeout(
+      `صفحة ${input.pageNumber}`,
+      PER_CALL_TIMEOUT_MS,
+      ai.interactions.create({
+        model: GEMINI_OCR_MODEL,
+        input: [
+          { type: 'document', mime_type: 'application/pdf', data: toBase64Pdf(input.pagePdfBytes) },
+          { type: 'text', text: prompt },
+        ],
+        system_instruction: 'أنت محرك OCR دقيق لجداول قطع غيار السيارات العربية والإنجليزية. أرجع JSON فقط دون شرح.',
+        generation_config: { thinking_level: 'minimal' },
+        response_format: { type: 'text', mime_type: 'application/json', schema: PAGE_JSON_SCHEMA },
+        store: false,
+      }),
+    );
     return interaction.output_text?.trim() ?? '';
   });
   const parsed = PageVisionResponseSchema.safeParse(JSON.parse(raw || '{}'));
@@ -148,17 +167,21 @@ export async function extractHeaderMetadataViaGeminiVision(input: {
     'واستخرج تاريخ الطباعة أو الإصدار بصيغة YYYY-MM-DD في issuedAt إن وُجد.',
   ].join(' ');
   const raw = await runWithBackoff('ترويسة الصفحة الأولى', async () => {
-    const interaction = await ai.interactions.create({
-      model: GEMINI_OCR_MODEL,
-      input: [
-        { type: 'document', mime_type: 'application/pdf', data: toBase64Pdf(input.croppedPdfBytes) },
-        { type: 'text', text: prompt },
-      ],
-      system_instruction: 'استخرج اسم الشركة الموردة وتاريخ الإصدار بدقة. إن لم يظهر اسم شركة واضح فأرجع null.',
-      generation_config: { thinking_level: 'low' },
-      response_format: { type: 'text', mime_type: 'application/json', schema: HEADER_JSON_SCHEMA },
-      store: false,
-    });
+    const interaction = await withTimeout(
+      'ترويسة الصفحة الأولى',
+      PER_CALL_TIMEOUT_MS,
+      ai.interactions.create({
+        model: GEMINI_OCR_MODEL,
+        input: [
+          { type: 'document', mime_type: 'application/pdf', data: toBase64Pdf(input.croppedPdfBytes) },
+          { type: 'text', text: prompt },
+        ],
+        system_instruction: 'استخرج اسم الشركة الموردة وتاريخ الإصدار بدقة. إن لم يظهر اسم شركة واضح فأرجع null.',
+        generation_config: { thinking_level: 'minimal' },
+        response_format: { type: 'text', mime_type: 'application/json', schema: HEADER_JSON_SCHEMA },
+        store: false,
+      }),
+    );
     return interaction.output_text?.trim() ?? '';
   });
   const parsed = HeaderVisionResponseSchema.safeParse(JSON.parse(raw || '{}'));

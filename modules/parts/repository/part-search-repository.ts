@@ -3,6 +3,8 @@ import { getDb } from '../../../db/client';
 import { catalogs, parts, suppliers } from '../../../db/schema/index';
 import { PART_FAMILIES, type PartFamilyKey } from '../../../shared/constants';
 import type { PartSearchQuery, SearchFilterOptionsDto } from '../../../shared/contracts/index';
+import { handleRepositoryFallback } from '../../../shared/db-fallback';
+import { createLogger } from '../../../shared/logger';
 import { searchIndexedParts } from '../../search/index';
 import type { PartSearchRawRow } from '../domain/price-dto';
 import {
@@ -10,6 +12,8 @@ import {
   getMemoryFilterOptions,
   searchMemoryParts,
 } from '../domain/search-memory';
+
+const logger = createLogger('part-search-repository');
 
 function buildSearchConditions(query: PartSearchQuery): SQL[] {
   const conditions: SQL[] = [isNull(catalogs.deletedAt), eq(catalogs.status, 'completed')];
@@ -94,7 +98,8 @@ export class PartSearchRepository {
   async search(query: PartSearchQuery): Promise<{ rows: PartSearchRawRow[]; totalCount: number }> {
     try {
       return await queryPostgresParts(query);
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'parts.search', err);
       return searchMemoryParts(query);
     }
   }
@@ -115,7 +120,8 @@ export class PartSearchRepository {
         catalogs: catalogRows,
         suppliers: supplierRows.sort((a, b) => a.name.localeCompare(b.name, 'ar')),
       };
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'parts.getFilterOptions', err);
       return getMemoryFilterOptions();
     }
   }
@@ -135,7 +141,8 @@ export class PartSearchRepository {
         if (key in counts) counts[key] = row.total;
       }
       return counts;
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'parts.countByFamily', err);
       return countMemoryPartsByFamily();
     }
   }

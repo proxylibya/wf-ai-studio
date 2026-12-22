@@ -18,6 +18,7 @@ async function extractDisentangled(filename: string) {
     filename,
     bytes,
     ocrRunner: async () => '',
+    headerMetadataOcrRunner: async () => null,
   });
   return normalizeColumns(extracted.pages).map((row, idx) => disentangleNormalizedRow(row, idx));
 }

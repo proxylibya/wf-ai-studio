@@ -1,3 +1,5 @@
+import { parsePositiveLibyanPrice } from '../../../shared/price-parser';
+
 export interface PriceCandidateInput {
   label: string | null;
   rawValue: string;
@@ -9,24 +11,14 @@ export interface NormalizedPriceResult {
   priceSecondaryLabel: string | null;
 }
 
-const FOREIGN_CURRENCY_RE = /(?:\$|€|£|\busd\b|\beur\b|\bgbp\b|\bsar\b|\begp\b|\btnd\b|دولار|يورو|ريال|جنيه|درهم)/i;
-const VALID_NUM_RE = /(\d+(?:[.,]\d+)?)/;
-
 interface ParsedCandidate {
   amount: string;
   label: string | null;
 }
 
 export function parseLibyanPriceAmount(rawValue: string): string | null {
-  const cleaned = rawValue.replace(/\s+/g, ' ').trim();
-  if (!cleaned || FOREIGN_CURRENCY_RE.test(cleaned)) return null;
-  const withoutCurrency = cleaned.replace(/(?:د\.?\s*ل|دينار|\blyd\b)/gi, '').trim();
-  const normalizedNum = withoutCurrency.replace(/,(?=\d{3}\b)/g, '');
-  const match = VALID_NUM_RE.exec(normalizedNum);
-  if (!match?.[1]) return null;
-  const numeric = Number(match[1].replace(',', '.'));
-  if (!Number.isFinite(numeric) || numeric < 0 || numeric > 999_999_999) return null;
-  return numeric.toFixed(3);
+  const parsed = parsePositiveLibyanPrice(rawValue);
+  return parsed.amount !== null ? parsed.amount.toFixed(3) : null;
 }
 
 function pickPrimaryIndex(items: ParsedCandidate[]): number {

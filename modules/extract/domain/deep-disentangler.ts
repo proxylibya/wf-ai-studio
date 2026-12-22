@@ -1,11 +1,9 @@
 import type { ExtractionFlagCode, LabRowDto } from '../../../shared/contracts/index';
+import { parsePositiveLibyanPrice } from '../../../shared/price-parser';
 import { extractLibyanCarAndNotes } from './libyan-car-catalog';
 import { extractOemFromText } from './oem-extractor';
 import { normalizeDigitsAndSpaces } from './text-quality';
 import type { NormalizedColumnRow, RawPriceCandidate } from './types';
-
-const FOREIGN_CURRENCY_RE = /(?:\$|€|£|\busd\b|\beur\b|\bgbp\b|\bsar\b|\begp\b|\btnd\b|دولار|يورو|ريال|جنيه|درهم)/i;
-const VALID_NUM_RE = /(\d+(?:[.,]\d+)?)/;
 
 const ORIGIN_RE = /(?:كور[يى]ا?|كوري\s*(?:الأزرق|الازرق|الحمراء|اخضر|أخضر)|اصلي|أصلي|صيني|مقلدة|تجاري|فاليو\s*(?:اخضر|أخضر|ازرق|أزرق))/i;
 const INLINE_BRAND_RE = /\b(MOBIS|HAN-AUTO|HANJIN|HI-Q|GOLD|GMB|CTR|KJC|DONG\s*NAM|DONG\s*YANG|DONGEL|DOOWOON|DOOHAP|CARST|HANON|BTX|MIDO|TCIC|HSC|KFM|JRC|NGK|NPR|KPR|BNB|HYC|MGZ|BEBA|YPR|NAB|ATC|OEM|GM|DL|IT|HK|PK|DYF|RHEEJIN)\b/i;
@@ -37,18 +35,7 @@ interface ParsedPriceBundle {
 }
 
 function parseSinglePrice(rawValue: string): { amount: number | null; foreign: boolean } {
-  const cleaned = normalizeDigitsAndSpaces(rawValue);
-  if (!cleaned) return { amount: null, foreign: false };
-  if (FOREIGN_CURRENCY_RE.test(cleaned)) return { amount: null, foreign: true };
-  const withoutCurrency = cleaned.replace(/(?:د\.?\s*ل|دينار|\blyd\b)/gi, '').trim();
-  const normalizedNum = withoutCurrency.replace(/,(?=\d{3}\b)/g, '');
-  const match = VALID_NUM_RE.exec(normalizedNum);
-  if (!match?.[1]) return { amount: null, foreign: false };
-  const numeric = Number(match[1].replace(',', '.'));
-  if (!Number.isFinite(numeric) || numeric <= 0 || numeric > 999_999_999) {
-    return { amount: null, foreign: false };
-  }
-  return { amount: numeric, foreign: false };
+  return parsePositiveLibyanPrice(normalizeDigitsAndSpaces(rawValue));
 }
 
 function analyzePrices(candidates: RawPriceCandidate[]): ParsedPriceBundle {
@@ -220,6 +207,7 @@ export interface PersistedPartRow {
   carModel: string;
   originalNumber: string;
   type: string;
+  pricePrimary: string | null;
   priceCandidates: NormalizedColumnRow['priceCandidates'];
 }
 
@@ -234,6 +222,7 @@ export function disentangleForPersistence(rows: NormalizedColumnRow[]): Persiste
       carModel: d.carModel,
       originalNumber: d.originalNumber,
       type: d.type,
+      pricePrimary: d.pricePrimary,
       priceCandidates: row.priceCandidates,
     };
   });

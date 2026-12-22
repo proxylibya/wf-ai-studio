@@ -26,6 +26,7 @@ export {
 export { signUpMerchant } from './service/sign-up-service';
 export { signInWithScope } from './service/sign-in-service';
 export { ensureSeedAdminAccount } from './service/seed-admin-service';
+export { ensureSeedDevAccount } from './service/seed-dev-user-service';
 export { forgotPasswordFlow, forgotPasswordFlow as handleForgotPassword } from './service/forgot-password-service';
 export {
   requireAdminSession,

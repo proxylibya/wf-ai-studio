@@ -13,6 +13,7 @@ const HEADER_HINTS = [
 
 const GENERIC_TITLE_PATTERNS: RegExp[] = [
   /^(?:قائمه|كشف|جدول|نشره|عرض|ملف|تقرير)\s*(?:ال)?(?:اسعار|اصناف|مواد|قطع|بضاعه|مخزون|بيع)/,
+  /^(?:قائمه|كشف|نشره|جدول|ملف|تقرير)\s*(?:كامل|عام|شامل|مفصل|نهائي)(?:\s|$)/,
   /^(?:ال)?(?:اسعار|كتالوج|اصناف|مواد|فهرس|جمله|سعر\s*الجمله|اسعار\s*الجمله|قطاعي)$/,
   /^(?:تاريخ\s*(?:الطباعه|الاصدار|القائمه)|صفحه\s*\d+)/,
   /^(?:price\s*list|catalog|catalogue|quotation|invoice|items?\s*list)\b/i,
@@ -23,7 +24,7 @@ const GARBLED_CHARS_RE = /[\u0180-\u02ff\u0900-\u097f\ue000-\uf8ff\ufffd]/;
 const SOFTWARE_NOISE_RE = /^(?:crystal\s*reports|phenix|fastreport|microsoft|excel|word|writer|acrobat|user|admin|administrator|owner|hp|dell|lenovo|report|subitem)\b/i;
 const PATH_OR_UUID_RE = /(?:[a-z]:\\|\/[a-z0-9_.-]+\/|\.(?:fr3|xlsx?|docx?|pdf)$|[0-9a-f]{8}-[0-9a-f]{4}-)/i;
 const PHONE_SEQ_RE = /(?:\+?218[-\s]?|0?9[1-5][-\s]?\d{3}[-\s]?\d{4})/;
-const ADDRESS_HINT_RE = /(?:^|\s)(?:شارع|طريق|منطقه|منطقة|حي|السواني|مقابل|بجانب|قرب)(?:\s|$)/;
+const ADDRESS_HINT_RE = /(?:^|\s)(?:شارع|طريق|منطقه|منطقة|حي|السواني|مقابل|بجانب|قرب|بالقرب|السرّاج|السراج|مسجد|ميدان|فندق|محطة|بوابة|الدور|الطابق|رقم\s*\d+)(?:\s|$)/;
 const COMPANY_PREFIX_RE = /(?:شركة|مؤسسة|مكتب|معرض|توكيل|الوكيل|محل|لقطع\s*غيار|لاستيراد|لإستيراد)/;
 
 export function looksLikeTableHeader(line: string): boolean {
@@ -85,7 +86,8 @@ export function stripSupplierNoise(line: string): string {
     .replace(/\+?218[-\s]?\d[\d\s-]{6,}/g, '')
     .replace(/\b0?9[1-5][-\s]?\d{3}[-\s]?\d{4}\b/g, '')
     .replace(/^(?:المور[دّ]|الشركة\s*الموردة|اسم\s*الشركة)\s*[:：-]\s*/i, '')
-    .replace(/(?:\s+[-–—]|[-–—]\s+|\|).*$/, '')
+    .replace(/(?:\s+[-–—|]|[-–—|]\s+)\s*(?:فرع|طرابلس|بنغازي|مصرات[ةه]|البيضاء|الزاوي[ةه]|سبها|زليتن|الخمس|السواني|السرّ?اج|هاتف|تليفون|جوال|موبايل|إصدار|اصدار|قائم[ةه]|كشف|نشر[ةه]|فهرس|كتالوج|عرض|اسعار|أسعار|سعر|يناير|فبراير|مارس|ابريل|أبريل|مايو|يونيو|يوليو|اغسطس|أغسطس|سبتمبر|اكتوبر|أكتوبر|نوفمبر|ديسمبر|tel|phone|mob|page|صفح[ةه]|[+\d][\d\s-]*|[A-Za-z0-9/_]{1,12})(?:\s|$).*$/i, '')
+    .replace(/\s*[-–—|]\s*$/, '')
     .trim();
 }
 
@@ -101,7 +103,8 @@ function isLikelyAddressOrNoise(cleaned: string, rawLine: string): boolean {
       .replace(/(?:^|\s)(?:طرابلس|بنغازي|مصراته|البيضاء|الزاويه|سبها|زليتن|الخمس|السواني|شارع|الكنيسه|منطقه|طريق|حي|مقابل|بجانب)(?=\s|$)/g, ' ')
       .trim();
     if (withoutCities.length < 3) return true;
-    if ((ADDRESS_HINT_RE.test(cleaned) || PHONE_SEQ_RE.test(rawLine)) && withoutCities.length < 5) {
+    if (ADDRESS_HINT_RE.test(cleaned)) return true;
+    if (PHONE_SEQ_RE.test(rawLine) && withoutCities.length < 5) {
       return true;
     }
   }
@@ -116,6 +119,9 @@ export function validateSupplierCandidate(rawLine: string): { valid: string | nu
   }
   const cleaned = stripSupplierNoise(normalized);
   if (cleaned.length < 3) return { valid: null, rejectedTitle: null };
+  if (/^(?:رقم|كود|اسم|نوع|سعر|السعر|الشرك[ةه]|الماد[ةه]|البيان|الكمي[ةه])$/.test(cleaned)) {
+    return { valid: null, rejectedTitle: null };
+  }
   if (isGenericDocumentTitle(cleaned) || isGenericDocumentTitle(normalized)) {
     return { valid: null, rejectedTitle: cleaned };
   }

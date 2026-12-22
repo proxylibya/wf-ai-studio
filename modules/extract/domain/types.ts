@@ -30,6 +30,8 @@ export interface ExtractFileInput {
   ocrRunner?: OcrRunner;
   headerMetadataOcrRunner?: HeaderMetadataOcrRunner;
   legacyConverter?: LegacyOfficeConverter;
+  onOcrProgress?: (done: number, total: number) => void;
+  ocrDeadlineMs?: number;
 }
 
 export interface PdfDocumentMetadata {

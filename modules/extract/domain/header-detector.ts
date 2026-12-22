@@ -21,28 +21,13 @@ export interface HeaderMatch {
   bindings: ColumnBinding[];
 }
 
+const NON_PRICE_PREFIX_RE = /(?:رقم|رمز|كود|تسلسل|متسلسل|\bno\.?\b|\bcode\b|\bnum\b|\boem\b)/i;
+
 const EXACT_RULES: Array<{ bucket: TargetBucket; patterns: RegExp[] }> = [
   { bucket: 'ignore', patterns: [/^م$/i, /^no\.?$/i, /^#$/, /^رقم\s*متسلسل$/] },
   {
     bucket: 'compoundTypeCountry',
     patterns: [/الشركه\s*[/\\]\s*البلد/, /النوع\s*[/\\]\s*البلد/, /الشركة\s*[/\\]\s*البلد/],
-  },
-  {
-    bucket: 'price',
-    patterns: [
-      /سعر\s*الخاص/,
-      /سعر\s*البيع/,
-      /سعر/,
-      /نقدي/,
-      /مصرف/,
-      /جمله/,
-      /قطعه/,
-      /خاص/,
-      /القيمه/,
-      /cash/i,
-      /price/i,
-      /bank/i,
-    ],
   },
   {
     bucket: 'originalNumber',
@@ -54,6 +39,8 @@ const EXACT_RULES: Array<{ bucket: TargetBucket; patterns: RegExp[] }> = [
       /رقم\s*اصل/,
       /الرقم\s*المرجعي/,
       /رقم\s*القطعه/,
+      /رمز\s*القطعه/,
+      /كود\s*القطعه/,
       /original/i,
       /commercial/i,
       /\boem\b/i,
@@ -69,6 +56,28 @@ const EXACT_RULES: Array<{ bucket: TargetBucket; patterns: RegExp[] }> = [
       /item\s*no/i,
       /^item$/i,
       /^code$/i,
+    ],
+  },
+  {
+    bucket: 'price',
+    patterns: [
+      /سعر\s*الخاص/,
+      /سعر\s*البيع/,
+      /سعر\s*القطعه/,
+      /سعر\s*الجمله/,
+      /سعر\s*المفرق/,
+      /سعر/,
+      /نقدي/,
+      /مصرف/,
+      /^جمله$/,
+      /^مفرق$/,
+      /^خاص$/,
+      /^قطعه$/,
+      /^القيمه$/,
+      /القيمه\s*الاجماليه/,
+      /\bcash\b/i,
+      /\bprice\b/i,
+      /\bbank\b/i,
     ],
   },
   {
@@ -107,6 +116,9 @@ export function classifyHeaderCell(rawCell: string): TargetBucket | null {
   const key = normalizeHeaderKey(rawCell);
   if (key.length === 0) return null;
   for (const rule of EXACT_RULES) {
+    if (rule.bucket === 'price' && NON_PRICE_PREFIX_RE.test(key) && !/سعر/.test(key)) {
+      continue;
+    }
     if (rule.patterns.some((p) => p.test(key) || p.test(rawClean))) {
       return rule.bucket;
     }
@@ -132,7 +144,7 @@ export function buildBindingsFromLabels(labels: string[]): { bindings: ColumnBin
 }
 
 export function detectHeaderInRows(rows: string[][]): HeaderMatch | null {
-  const scanLimit = Math.min(rows.length, 10);
+  const scanLimit = Math.min(rows.length, 25);
   for (let r = 0; r < scanLimit; r += 1) {
     const row = rows[r];
     if (!row || row.length < 2) continue;

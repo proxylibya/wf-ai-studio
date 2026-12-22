@@ -48,19 +48,26 @@ export function extractCookieValue(cookieHeader: string | null, name: string): s
   return null;
 }
 
+function buildCookieSecurityAttrs(): string {
+  const env = getEnv();
+  if (env.NODE_ENV === 'production' || env.APP_URL.startsWith('https://')) {
+    return '; Secure; SameSite=None; Partitioned';
+  }
+  return '; SameSite=Lax';
+}
+
 export function buildSessionSetCookieHeader(
   scope: SessionScope,
   token: string,
   maxAgeSeconds: number = getSessionMaxAge(scope),
 ): string {
   const name = SESSION_COOKIE_NAMES[scope];
-  const secure = getEnv().NODE_ENV === 'production' ? '; Secure' : '';
-  return `${name}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure}`;
+  return `${name}=${encodeURIComponent(token)}; Path=/; HttpOnly${buildCookieSecurityAttrs()}; Max-Age=${maxAgeSeconds}`;
 }
 
 export function buildClearSessionCookieHeader(scope: SessionScope): string {
   const name = SESSION_COOKIE_NAMES[scope];
-  return `${name}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+  return `${name}=; Path=/; HttpOnly${buildCookieSecurityAttrs()}; Max-Age=0`;
 }
 
 export async function issueSession(

@@ -1,12 +1,16 @@
 import { and, inArray, isNull, lt, ne } from 'drizzle-orm';
 import { getDb } from '../../../db/client';
 import { catalogs, processingTasks } from '../../../db/schema/index';
+import { handleRepositoryFallback } from '../../../shared/db-fallback';
+import { createLogger } from '../../../shared/logger';
 import {
   MANUAL_CATALOG_HASH,
   softDeleteExpiredMemoryCatalogs,
   type CatalogRecord,
 } from './catalog-memory-store';
 import { toCatalogRecord } from './catalog-repository';
+
+const logger = createLogger('retention-repository');
 
 export class CatalogRetentionRepository {
   async softDeleteExpiredCatalogs(cutoff: Date, now: Date = new Date()): Promise<CatalogRecord[]> {
@@ -37,7 +41,8 @@ export class CatalogRetentionRepository {
           );
         return rows.map(toCatalogRecord);
       });
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'catalogs.softDeleteExpired', err);
       return softDeleteExpiredMemoryCatalogs(cutoff, now);
     }
   }

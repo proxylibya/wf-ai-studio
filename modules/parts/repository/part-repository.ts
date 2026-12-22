@@ -1,10 +1,14 @@
 import crypto from 'node:crypto';
-import { and, count, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { getDb } from '../../../db/client';
 import { catalogs, parts } from '../../../db/schema/index';
 import { PartFamilyKeySchema } from '../../../shared/contracts/index';
+import { handleRepositoryFallback } from '../../../shared/db-fallback';
+import { createLogger } from '../../../shared/logger';
 import { countActiveMemoryParts, findActiveMemoryPartsByIds } from '../domain/search-memory';
 import type { CartPartSummary, NewPartInsert, PartRecord } from '../domain/price-dto';
+
+const logger = createLogger('part-repository');
 
 export type { CartPartSummary, NewPartInsert, PartRecord };
 
@@ -39,7 +43,8 @@ export class PartRepository {
         }
         return rows.length;
       });
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'parts.replaceCatalogParts', err);
       return replaceMemoryParts(catalogId, rows);
     }
   }
@@ -51,13 +56,14 @@ export class PartRepository {
     try {
       const db = getDb();
       const rows = await db
-        .select({ catalogId: parts.catalogId, total: count() })
+        .select({ catalogId: parts.catalogId, total: sql<number>`count(*)::int` })
         .from(parts)
         .where(inArray(parts.catalogId, unique))
         .groupBy(parts.catalogId);
-      for (const row of rows) map.set(row.catalogId, row.total);
+      for (const row of rows) map.set(row.catalogId, Number(row.total));
       return map;
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'parts.countByCatalogIds', err);
       for (const part of memoryParts.values()) {
         if (unique.includes(part.catalogId)) {
           map.set(part.catalogId, (map.get(part.catalogId) ?? 0) + 1);
@@ -76,7 +82,8 @@ export class PartRepository {
         .innerJoin(catalogs, eq(parts.catalogId, catalogs.id))
         .where(and(isNull(catalogs.deletedAt), eq(catalogs.status, 'completed')));
       return rows[0]?.total ?? 0;
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'parts.countAllActive', err);
       return countActiveMemoryParts();
     }
   }
@@ -103,7 +110,8 @@ export class PartRepository {
         .innerJoin(catalogs, eq(parts.catalogId, catalogs.id))
         .where(and(inArray(parts.id, unique), isNull(catalogs.deletedAt), eq(catalogs.status, 'completed')));
       return rows.map((row) => ({ ...row, family: PartFamilyKeySchema.catch('engine').parse(row.family) }));
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'parts.findActiveSummariesByIds', err);
       return findActiveMemoryPartsByIds(unique);
     }
   }

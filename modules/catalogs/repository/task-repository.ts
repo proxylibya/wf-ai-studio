@@ -1,6 +1,8 @@
-import { and, count, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { getDb } from '../../../db/client';
 import { catalogs, processingTasks } from '../../../db/schema/index';
+import { handleRepositoryFallback } from '../../../shared/db-fallback';
+import { createLogger } from '../../../shared/logger';
 import {
   claimMemoryPendingTask,
   completeMemoryExtractionTask,
@@ -10,6 +12,8 @@ import {
   scheduleMemoryRetry,
   type ProcessingTaskRecord,
 } from './catalog-memory-store';
+
+const logger = createLogger('task-repository');
 
 export interface ExtractionCompletionMeta {
   supplierId: string | null;
@@ -22,7 +26,7 @@ export class ProcessingTaskRepository {
     try {
       const db = getDb();
       const rows = await db
-        .select({ total: count() })
+        .select({ total: sql<number>`count(*)::int` })
         .from(processingTasks)
         .where(
           and(
@@ -30,8 +34,9 @@ export class ProcessingTaskRepository {
             inArray(processingTasks.status, ['pending', 'running']),
           ),
         );
-      return (rows[0]?.total ?? 0) > 0;
-    } catch {
+      return Number(rows[0]?.total ?? 0) > 0;
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'tasks.hasActiveTask', err);
       return hasMemoryActiveTask(catalogId);
     }
   }
@@ -60,7 +65,8 @@ export class ProcessingTaskRepository {
           .returning();
         return taskRows[0] ?? null;
       });
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'tasks.scheduleRetry', err);
       return scheduleMemoryRetry(id, userId);
     }
   }
@@ -92,7 +98,8 @@ export class ProcessingTaskRepository {
           .returning();
         return updated[0] ?? null;
       });
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'tasks.claimNextPendingTask', err);
       return claimMemoryPendingTask();
     }
   }
@@ -105,7 +112,8 @@ export class ProcessingTaskRepository {
         .update(catalogs)
         .set({ status: 'processing', updatedAt: now })
         .where(and(eq(catalogs.id, catalogId), isNull(catalogs.deletedAt)));
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'tasks.markCatalogProcessing', err);
       markMemoryCatalogProcessing(catalogId);
     }
   }
@@ -135,7 +143,8 @@ export class ProcessingTaskRepository {
           })
           .where(and(eq(catalogs.id, catalogId), isNull(catalogs.deletedAt)));
       });
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'tasks.completeExtractionTask', err);
       completeMemoryExtractionTask(taskId, catalogId, meta);
     }
   }
@@ -164,7 +173,8 @@ export class ProcessingTaskRepository {
           })
           .where(and(eq(catalogs.id, catalogId), isNull(catalogs.deletedAt)));
       });
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'tasks.markTaskFailed', err);
       failMemoryTask(taskId, catalogId, errorMessage, firstPageMetadataIncomplete);
     }
   }

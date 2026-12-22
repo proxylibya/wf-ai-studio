@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   adminUpdateCatalogMetadata,
   CatalogRepository,
+  claimAndProcessPendingCatalogTask,
   type CatalogStorage,
   uploadCatalog,
 } from '../../modules/catalogs/index';
@@ -150,6 +151,10 @@ describe('P2 6-layer metadata validation and admin override', () => {
     expect(metaLayer5.issuedAtSource).toBe('filename-fallback');
     expect(metaLayer5.firstPageMetadataIncomplete).toBe(true);
   });
+});
+
+describe('P2 fail-closed OCR and admin override', () => {
+  beforeEach(resetInMemoryStores);
 
   it('fails closed on broken-font PDF when OCR is unavailable and supports admin manual metadata override', async () => {
     const slice = await extractPdfPageSlice(findAssetBySuffix('88721bc2.pdf'), [1]);
@@ -160,12 +165,19 @@ describe('P2 6-layer metadata validation and admin override', () => {
     } finally {
       setEnvOverrideForTests(null);
     }
+    const repo = new CatalogRepository();
+    const storage = makeMemoryStorage();
     const uploaded = await uploadCatalog(
       { userId: 'u-p2', filename: 'Z-PRO_25-6-2026.pdf', mimeType: 'application/pdf', bytes: slice },
-      { repo: new CatalogRepository(), storage: makeMemoryStorage(), extraction: { ocrRunner: async () => 'رقم الصنف | اسم الصنف | الرقم الأصلي | الشركة | نقدي\nZ-1 | مساعد أمامي | 54650-2H000 | MANDO | 120.000' } },
+      { repo, storage },
     );
     expect(uploaded.ok).toBe(true);
     if (!uploaded.ok) return;
+    expect(uploaded.catalog.status).toBe('uploaded');
+    expect(await claimAndProcessPendingCatalogTask(repo, storage, {
+      ocrRunner: async () => 'رقم الصنف | اسم الصنف | الرقم الأصلي | الشركة | نقدي\nZ-1 | مساعد أمامي | 54650-2H000 | MANDO | 120.000',
+      headerMetadataOcrRunner: async () => null,
+    })).toBe(true);
     const updated = await adminUpdateCatalogMetadata(uploaded.catalog.id, { supplierName: 'شركة العربي الدولية لقطع الغيار', issuedAt: '2026-06-25' });
     expect(updated.ok).toBe(true);
     if (updated.ok) {

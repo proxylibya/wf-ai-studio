@@ -1,6 +1,8 @@
-import { and, count, desc, eq, gte, isNull, lt, ne } from 'drizzle-orm';
+import { and, desc, eq, gte, isNull, lt, ne, sql } from 'drizzle-orm';
 import { getDb } from '../../../db/client';
 import { catalogs, processingTasks } from '../../../db/schema/index';
+import { handleRepositoryFallback } from '../../../shared/db-fallback';
+import { createLogger } from '../../../shared/logger';
 import type { CatalogFileType } from '../domain/file-validator';
 import {
   MANUAL_CATALOG_HASH,
@@ -22,6 +24,8 @@ import {
 import { ProcessingTaskRepository } from './task-repository';
 
 export type { CatalogRecord, CreateCatalogInput, ProcessingTaskRecord };
+
+const logger = createLogger('catalog-repository');
 
 export function toCatalogRecord(row: typeof catalogs.$inferSelect): CatalogRecord {
   const fileType: CatalogFileType =
@@ -64,7 +68,8 @@ export async function softDeleteCatalogRow(
       .where(conditions)
       .returning();
     return rows[0] ? toCatalogRecord(rows[0]) : null;
-  } catch {
+  } catch (err: unknown) {
+    handleRepositoryFallback(logger, 'catalogs.softDelete', err);
     if (userId) return softDeleteMemoryCatalog(id, userId);
     const map = getMemoryCatalogsMap();
     const existing = map.get(id);
@@ -86,7 +91,8 @@ export class CatalogRepository extends ProcessingTaskRepository {
         .limit(1);
       const row = rows[0];
       return row ? toCatalogRecord(row) : null;
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'catalogs.findActiveByHash', err);
       return findMemoryActiveByHash(fileHash);
     }
   }
@@ -95,11 +101,12 @@ export class CatalogRepository extends ProcessingTaskRepository {
     try {
       const db = getDb();
       const rows = await db
-        .select({ total: count() })
+        .select({ total: sql<number>`count(*)::int` })
         .from(catalogs)
         .where(and(eq(catalogs.userId, userId), gte(catalogs.uploadedAt, startUtc), lt(catalogs.uploadedAt, endUtc)));
-      return rows[0]?.total ?? 0;
-    } catch {
+      return Number(rows[0]?.total ?? 0);
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'catalogs.countMonthlyUploads', err);
       return countMemoryMonthlyUploads(userId, startUtc, endUtc);
     }
   }
@@ -108,11 +115,12 @@ export class CatalogRepository extends ProcessingTaskRepository {
     try {
       const db = getDb();
       const rows = await db
-        .select({ total: count() })
+        .select({ total: sql<number>`count(*)::int` })
         .from(catalogs)
         .where(and(eq(catalogs.userId, userId), isNull(catalogs.deletedAt)));
-      return rows[0]?.total ?? 0;
-    } catch {
+      return Number(rows[0]?.total ?? 0);
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'catalogs.countActiveCatalogs', err);
       return countMemoryActiveCatalogs(userId);
     }
   }
@@ -145,7 +153,8 @@ export class CatalogRepository extends ProcessingTaskRepository {
         if (!taskRow) throw new Error('Failed to insert processing task');
         return { catalog: toCatalogRecord(catRow), task: taskRow };
       });
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'catalogs.insertCatalogWithTask', err);
       return insertMemoryCatalogWithTask(input);
     }
   }
@@ -159,7 +168,8 @@ export class CatalogRepository extends ProcessingTaskRepository {
         .where(and(eq(catalogs.userId, userId), isNull(catalogs.deletedAt)))
         .orderBy(desc(catalogs.uploadedAt));
       return rows.map(toCatalogRecord);
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'catalogs.listByUser', err);
       return listMemoryCatalogsByUser(userId);
     }
   }
@@ -174,7 +184,8 @@ export class CatalogRepository extends ProcessingTaskRepository {
         .limit(1);
       const row = rows[0];
       return row ? toCatalogRecord(row) : null;
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'catalogs.findById', err);
       return findMemoryCatalogById(id);
     }
   }
@@ -189,7 +200,8 @@ export class CatalogRepository extends ProcessingTaskRepository {
         .limit(1);
       const row = rows[0];
       return row ? toCatalogRecord(row) : null;
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'catalogs.findByIdForUser', err);
       return findMemoryCatalogForUser(id, userId);
     }
   }
@@ -202,7 +214,7 @@ export class CatalogRepository extends ProcessingTaskRepository {
     try {
       const db = getDb();
       const rows = await db
-        .select({ total: count() })
+        .select({ total: sql<number>`count(*)::int` })
         .from(catalogs)
         .where(
           and(
@@ -211,8 +223,9 @@ export class CatalogRepository extends ProcessingTaskRepository {
             ne(catalogs.fileHash, MANUAL_CATALOG_HASH),
           ),
         );
-      return rows[0]?.total ?? 0;
-    } catch {
+      return Number(rows[0]?.total ?? 0);
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'catalogs.countAllActive', err);
       return countAllMemoryActiveCatalogs();
     }
   }
@@ -233,7 +246,8 @@ export class CatalogRepository extends ProcessingTaskRepository {
         .orderBy(desc(catalogs.updatedAt), desc(catalogs.uploadedAt));
       const rows = typeof limit === 'number' ? await query.limit(limit) : await query;
       return rows.map(toCatalogRecord);
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'catalogs.listCompletedActive', err);
       return listCompletedMemoryCatalogs(limit);
     }
   }

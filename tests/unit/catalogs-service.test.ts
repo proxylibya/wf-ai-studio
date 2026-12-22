@@ -40,6 +40,7 @@ vi.mock('../../modules/users/index', () => ({
 import {
   CatalogRepository,
   checkQuota,
+  claimAndProcessPendingCatalogTask,
   listMyCatalogs,
   retryMyCatalog,
   softDeleteMyCatalog,
@@ -182,9 +183,13 @@ describe('catalogs F04, F05 & F10 service rules', () => {
     const first = await uploadCatalog({ userId: 'u1', filename: 'catalog-sample.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', bytes }, { repo, storage });
     expect(first.ok).toBe(true);
     if (first.ok) {
-      expect(first.catalog.status).toBe('completed');
-      expect(first.catalog.supplierName).toBe('النور لقطع الغيار');
-      expect(first.catalog.partsCount).toBe(2);
+      expect(first.catalog.status).toBe('uploaded');
+      expect(first.task.status).toBe('pending');
+      expect(await claimAndProcessPendingCatalogTask(repo, storage)).toBe(true);
+      const after = (await listMyCatalogs('u1', repo)).items.find((c) => c.id === first.catalog.id);
+      expect(after?.status).toBe('completed');
+      expect(after?.supplierName).toBe('النور لقطع الغيار');
+      expect(after?.partsCount).toBe(2);
       expect(first.quota.monthlyUsed).toBe(1);
       expect(first.quota.activeUsed).toBe(1);
     }
@@ -195,6 +200,15 @@ describe('catalogs F04, F05 & F10 service rules', () => {
       expect(dup.duplicateOf?.originalFilename).toBe('catalog-sample.xlsx');
     }
     expect(state.storedObjects.size).toBe(1);
+  });
+});
+
+describe('catalogs quota and retry rules', () => {
+  beforeEach(() => {
+    state.catalogs.clear();
+    state.tasks.clear();
+    state.storedObjects.clear();
+    state.overrides = { monthlyQuotaOverride: null, activeQuotaOverride: null };
   });
 
   it('enforces 100MB max, monthly quota non-restoration on delete, active quota restoration, and retry on failed', async () => {
@@ -222,9 +236,19 @@ describe('catalogs F04, F05 & F10 service rules', () => {
 
     const failedCat = state.catalogs.get(reupload.catalog.id);
     if (failedCat) state.catalogs.set(failedCat.id, { ...failedCat, status: 'failed', processingError: 'خطأ اختبار' });
+    for (const [tid, task] of state.tasks) {
+      if (task.catalogId === reupload.catalog.id) state.tasks.set(tid, { ...task, status: 'failed' });
+    }
     const retried = await retryMyCatalog(reupload.catalog.id, 'u1', { repo, storage });
     expect(retried.ok).toBe(true);
-    if (retried.ok) expect(retried.data.catalog.status).toBe('completed');
+    if (retried.ok) {
+      expect(retried.data.catalog.status).toBe('uploaded');
+      while (await claimAndProcessPendingCatalogTask(repo, storage)) {
+        // drain queued tasks including prior soft-deleted catalog task
+      }
+      const listedAfter = await listMyCatalogs('u1', repo);
+      expect(listedAfter.items.find((c) => c.id === reupload.catalog.id)?.status).toBe('completed');
+    }
 
     const listed = await listMyCatalogs('u1', repo);
     expect(listed.items).toHaveLength(1);

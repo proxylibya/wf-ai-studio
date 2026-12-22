@@ -104,7 +104,7 @@ async function storeAndQueueCatalog(
   extension: string,
   fileType: 'Excel' | 'PDF' | 'Word',
   fileHash: string,
-  deps: { repo: CatalogRepository; storage: CatalogStorage; extraction?: ExtractionRunnerOptions },
+  deps: { repo: CatalogRepository; storage: CatalogStorage },
 ): Promise<UploadCatalogResult> {
   const objectKey = `catalogs/${input.userId}/${crypto.randomUUID()}${extension}`;
   await deps.storage.putObject(objectKey, input.bytes, input.mimeType || 'application/octet-stream');
@@ -116,11 +116,13 @@ async function storeAndQueueCatalog(
     fileSizeBytes: input.bytes.byteLength,
     fileType,
   });
-  await claimAndProcessPendingCatalogTask(deps.repo, deps.storage, deps.extraction);
-  const rawCatalog = (await deps.repo.findByIdForUser(catalog.id, input.userId)) ?? catalog;
-  const enrichedCatalog = await enrichSingleCatalog(rawCatalog);
+  const enrichedCatalog = await enrichSingleCatalog(catalog);
   const quota = await getUserQuotaSummary(input.userId, deps.repo);
-  logger.info('Catalog uploaded and queued', { catalogId: catalog.id, fileType: catalog.fileType });
+  logger.info('Catalog uploaded and queued for background worker', {
+    catalogId: catalog.id,
+    taskId: task.id,
+    fileType: catalog.fileType,
+  });
   return { ok: true, catalog: enrichedCatalog, task, quota };
 }
 
@@ -151,11 +153,14 @@ export async function uploadCatalog(
       },
     };
   }
-  return storeAndQueueCatalog(input, validation.normalizedFilename, validation.extension, validation.fileType, fileHash, {
-    repo,
-    storage,
-    ...(deps.extraction ? { extraction: deps.extraction } : {}),
-  });
+  return storeAndQueueCatalog(
+    input,
+    validation.normalizedFilename,
+    validation.extension,
+    validation.fileType,
+    fileHash,
+    { repo, storage },
+  );
 }
 
 export async function listMyCatalogs(
@@ -217,8 +222,12 @@ export async function retryMyCatalog(
   if (!task) {
     return { ok: false, error: createApiError('CONFLICT', 'تعذر جدولة إعادة المحاولة للملف') };
   }
-  await claimAndProcessPendingCatalogTask(repo, storage, deps.extraction);
-  const refreshed = (await repo.findByIdForUser(catalog.id, userId)) ?? catalog;
+  const refreshed = (await repo.findByIdForUser(catalog.id, userId)) ?? {
+    ...catalog,
+    status: 'uploaded' as const,
+    processingError: null,
+  };
+  logger.info('Catalog retry queued for background worker', { catalogId: catalog.id, taskId: task.id });
   return { ok: true, data: { catalog: await enrichSingleCatalog(refreshed), taskId: task.id } };
 }
 
@@ -232,7 +241,12 @@ export async function claimAndProcessPendingCatalogTask(
   try {
     await runCatalogExtractionPipeline(task, repo, storage, extraction);
     return true;
-  } catch {
+  } catch (err: unknown) {
+    logger.error('Catalog extraction task failed unexpectedly', {
+      taskId: task.id,
+      catalogId: task.catalogId,
+      reason: err instanceof Error ? err.message : String(err),
+    });
     return false;
   }
 }

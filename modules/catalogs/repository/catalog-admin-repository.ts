@@ -2,8 +2,12 @@ import crypto from 'node:crypto';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { getDb } from '../../../db/client';
 import { catalogs } from '../../../db/schema/index';
+import { handleRepositoryFallback } from '../../../shared/db-fallback';
+import { createLogger } from '../../../shared/logger';
 import { MANUAL_CATALOG_HASH, getMemoryCatalogsMap, type CatalogRecord } from './catalog-memory-store';
 import { softDeleteCatalogRow, toCatalogRecord } from './catalog-repository';
+
+const logger = createLogger('catalog-admin-repository');
 
 function updateMemoryCatalog(
   id: string,
@@ -27,7 +31,8 @@ export class CatalogAdminRepository {
         .where(isNull(catalogs.deletedAt))
         .orderBy(desc(catalogs.uploadedAt));
       return rows.map(toCatalogRecord);
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'catalogs.adminListAllActive', err);
       return [...getMemoryCatalogsMap().values()]
         .filter((row) => row.deletedAt === null)
         .sort((a, b) => b.uploadedAt.getTime() - a.uploadedAt.getTime());
@@ -58,7 +63,8 @@ export class CatalogAdminRepository {
         .where(and(eq(catalogs.id, id), isNull(catalogs.deletedAt)))
         .returning();
       return rows[0] ? toCatalogRecord(rows[0]) : null;
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'catalogs.adminUpdateAfterReprocess', err);
       return updateMemoryCatalog(id, patch);
     }
   }
@@ -76,7 +82,8 @@ export class CatalogAdminRepository {
         .where(and(eq(catalogs.id, id), isNull(catalogs.deletedAt)))
         .returning();
       return rows[0] ? toCatalogRecord(rows[0]) : null;
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'catalogs.adminUpdateMetadata', err);
       return updateMemoryCatalog(id, meta);
     }
   }
@@ -104,7 +111,8 @@ export class CatalogAdminRepository {
         .returning();
       if (!inserted[0]) throw new Error('Failed to create manual admin catalog');
       return toCatalogRecord(inserted[0]);
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'catalogs.adminFindOrCreateManual', err);
       return findOrCreateMemoryManualCatalog(adminUserId);
     }
   }

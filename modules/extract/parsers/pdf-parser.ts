@@ -19,17 +19,13 @@ import { extractPdfDocMetadata } from './pdf-cropper';
 
 let workerConfigured = false;
 
+let standardFontUrl: string | undefined;
+
 function ensurePdfWorker(): void {
   if (workerConfigured) return;
-  const workerPath = path.join(
-    process.cwd(),
-    'node_modules',
-    'pdfjs-dist',
-    'legacy',
-    'build',
-    'pdf.worker.mjs',
-  );
-  pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(workerPath).href;
+  const pdfjsRoot = path.join(process.cwd(), 'node_modules', 'pdfjs-dist');
+  pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(path.join(pdfjsRoot, 'legacy', 'build', 'pdf.worker.mjs')).href;
+  standardFontUrl = pathToFileURL(path.join(pdfjsRoot, 'standard_fonts') + path.sep).href;
   workerConfigured = true;
 }
 
@@ -152,7 +148,7 @@ async function inspectTextLayerPage(
   const positioned = extractPositionedItems((await pdfPage.getTextContent()).items);
   const viewport = pdfPage.getViewport({ scale: 1 });
   const footerLines =
-    pageNumber === 1 || pageNumber === totalPages
+    pageNumber <= 2 || pageNumber >= totalPages - 1
       ? extractBottomFooterLines(positioned, viewport.height)
       : [];
   const pipeParsed = buildPipeDelimitedPage(positioned);
@@ -186,12 +182,12 @@ async function runOcrForPendingPages(
   pending: TextPassPage[],
   bytes: Uint8Array,
   ocrRunner: OcrRunner,
-  hasCustomRunner: boolean,
+  options: { hasCustomRunner: boolean; onProgress?: ((done: number, total: number) => void) | undefined; deadlineMs?: number | undefined },
 ): Promise<Map<number, RawExtractedPage>> {
   const out = new Map<number, RawExtractedPage>();
   if (pending.length === 0) return out;
-  const localAvailable = hasCustomRunner || (await hasLocalTesseractBinary());
-  if (!hasCustomRunner && !localAvailable && !isGeminiVisionConfigured()) {
+  const localAvailable = options.hasCustomRunner || (await hasLocalTesseractBinary());
+  if (!options.hasCustomRunner && !localAvailable && !isGeminiVisionConfigured()) {
     throw new Error('طبقة النص تالفة ولا يتوفر محرك OCR محلي أو إعداد الرؤية السحابية (يحتاج معالجة OCR / مراجعة)');
   }
   if (!localAvailable && pending.length > EXTRACTION_LIMITS.MAX_CLOUD_OCR_PAGES) {
@@ -199,21 +195,23 @@ async function runOcrForPendingPages(
       `يتطلب الكشف معالجة بصرية لعدد ${pending.length} صفحة تتجاوز سقف الدفعة السحابية (${EXTRACTION_LIMITS.MAX_CLOUD_OCR_PAGES} صفحة) — يحتاج معالجة OCR محلية`,
     );
   }
+  const deadlineAt = options.deadlineMs ? Date.now() + options.deadlineMs : null;
   let cursor = 0;
+  let completed = 0;
   const worker = async (): Promise<void> => {
     while (cursor < pending.length) {
-      const idx = cursor;
-      cursor += 1;
-      const item = pending[idx];
+      if (deadlineAt !== null && Date.now() > deadlineAt) throw new Error('تجاوزت معالجة OCR المهلة الزمنية المحددة للكتالوج');
+      const item = pending[cursor++];
       if (!item) continue;
       const text = await ocrRunner({ pageNumber: item.pageNumber, pdfBytes: bytes, imageBytesList: [] });
       const parsed = parseOcrText(text);
       const q = assessPageTextQuality(parsed.lines.join('\n'));
       out.set(item.pageNumber, makeStaticPage(item.pageNumber, parsed.lines, parsed.rows, true, item.hasHeaderImage, q.validRatio, item.footerLines));
+      completed += 1;
+      options.onProgress?.(completed, pending.length);
     }
   };
-  const workers = Array.from({ length: Math.min(EXTRACTION_LIMITS.OCR_CONCURRENCY, pending.length) }, () => worker());
-  await Promise.all(workers);
+  await Promise.all(Array.from({ length: Math.min(EXTRACTION_LIMITS.OCR_CONCURRENCY, pending.length) }, () => worker()));
   return out;
 }
 
@@ -242,36 +240,42 @@ export interface PdfParseOptions {
   filename?: string | undefined;
   hasCustomOcrRunner?: boolean | undefined;
   headerMetadataOcrRunner?: HeaderMetadataOcrRunner | undefined;
+  onOcrProgress?: ((done: number, total: number) => void) | undefined;
+  ocrDeadlineMs?: number | undefined;
 }
 
-export async function parsePdfCatalog(
-  bytes: Uint8Array,
-  ocrRunner: OcrRunner,
-  options: PdfParseOptions = {},
-): Promise<ExtractedCatalogData> {
+async function inspectAndMergePdfPages(doc: pdfjs.PDFDocumentProxy, bytes: Uint8Array, ocrRunner: OcrRunner, options: PdfParseOptions): Promise<RawExtractedPage[]> {
+  if (doc.numPages > EXTRACTION_LIMITS.MAX_PAGES) throw new Error(`تجاوز الملف الحد الأقصى للصفحات (${EXTRACTION_LIMITS.MAX_PAGES})`);
+  const inspected: TextPassPage[] = [];
+  let boundaries: ColumnBoundary[] | null = null;
+  for (let pageNo = 1; pageNo <= doc.numPages; pageNo += 1) {
+    const pass = await inspectTextLayerPage(doc, pageNo, doc.numPages, boundaries);
+    boundaries = pass.boundaries;
+    inspected.push(pass);
+  }
+  const ocrPages = await runOcrForPendingPages(inspected.filter((p) => p.acceptedPage === null), bytes, ocrRunner, {
+    hasCustomRunner: Boolean(options.hasCustomOcrRunner),
+    onProgress: options.onOcrProgress,
+    deadlineMs: options.ocrDeadlineMs,
+  });
+  return inspected.map((item) => item.acceptedPage ?? ocrPages.get(item.pageNumber)).filter((p): p is RawExtractedPage => Boolean(p));
+}
+
+export async function parsePdfCatalog(bytes: Uint8Array, ocrRunner: OcrRunner, options: PdfParseOptions = {}): Promise<ExtractedCatalogData> {
   ensurePdfWorker();
   const pdfInfo = await extractPdfDocMetadata(bytes);
-  const loadingTask = pdfjs.getDocument({ data: new Uint8Array(bytes), verbosity: 0, useSystemFonts: false, disableFontFace: true });
+  const loadingTask = pdfjs.getDocument({
+    data: new Uint8Array(bytes), verbosity: 0, useSystemFonts: false, disableFontFace: true,
+    ...(standardFontUrl ? { standardFontDataUrl: standardFontUrl } : {}),
+  });
   const doc = await loadingTask.promise;
   try {
-    if (doc.numPages > EXTRACTION_LIMITS.MAX_PAGES) throw new Error(`تجاوز الملف الحد الأقصى للصفحات (${EXTRACTION_LIMITS.MAX_PAGES})`);
-    const inspected: TextPassPage[] = [];
-    let boundaries: ColumnBoundary[] | null = null;
-    for (let pageNo = 1; pageNo <= doc.numPages; pageNo += 1) {
-      const pass = await inspectTextLayerPage(doc, pageNo, doc.numPages, boundaries);
-      boundaries = pass.boundaries;
-      inspected.push(pass);
-    }
-    const ocrPages = await runOcrForPendingPages(inspected.filter((p) => p.acceptedPage === null), bytes, ocrRunner, Boolean(options.hasCustomOcrRunner));
-    const pages = inspected.map((item) => item.acceptedPage ?? ocrPages.get(item.pageNumber)).filter((p): p is RawExtractedPage => Boolean(p));
+    const pages = await inspectAndMergePdfPages(doc, bytes, ocrRunner, options);
     const totalRows = pages.reduce((sum, p) => sum + p.rows.length, 0);
     if (totalRows > EXTRACTION_LIMITS.MAX_ROWS) throw new Error(`تجاوز الملف الحد الأقصى المسموح للصفوف (${EXTRACTION_LIMITS.MAX_ROWS})`);
     const headerMeta = await enrichHeaderMetadataIfNeeded(pages, bytes, options.filename ?? '', pdfInfo, options.headerMetadataOcrRunner);
     return {
-      pages,
-      engineUsed: 'ts-v2-geometric',
-      filename: options.filename,
-      pdfInfo,
+      pages, engineUsed: 'ts-v2-geometric', filename: options.filename, pdfInfo,
       headerSupplierOverride: headerMeta?.supplier ?? null,
       headerIssuedAtOverride: headerMeta?.issuedAt ?? null,
       headerMetadataConfidence: headerMeta?.confidence,

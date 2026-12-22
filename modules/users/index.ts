@@ -55,3 +55,14 @@ export async function ensureSeedAdminUser(
   if (existing) return existing;
   return createUser({ fullName, phone, city, role: 'admin' });
 }
+
+export async function ensureSeedDevUser(
+  phone: string,
+  fullName: string,
+  city: string,
+  shopName: string | null = null,
+): Promise<UserAccessRecord> {
+  const existing = await getUserAccessByPhone(phone);
+  if (existing) return existing;
+  return createUser({ fullName, phone, city, shopName, role: 'merchant' });
+}

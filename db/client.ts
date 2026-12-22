@@ -1,9 +1,12 @@
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { getEnv } from '../shared/env';
+import { createLogger } from '../shared/logger';
 import * as schema from './schema/index';
 
 export type WafarDb = NodePgDatabase<typeof schema>;
+
+const logger = createLogger('db-client');
 
 declare global {
   var __wafarPool: Pool | undefined;
@@ -16,8 +19,8 @@ function getPool(): Pool {
       connectionString: env.DATABASE_URL,
       connectionTimeoutMillis: 1500,
     });
-    pool.on('error', () => {
-      // Handled gracefully at repository boundary when DB is unavailable
+    pool.on('error', (err: Error) => {
+      logger.error('PostgreSQL pool error', { reason: err.message });
     });
     globalThis.__wafarPool = pool;
   }

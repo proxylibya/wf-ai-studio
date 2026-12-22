@@ -12,8 +12,10 @@ function stripCellQuotes(raw: string): string {
 function isSummaryOrBlankRow(row: string[]): boolean {
   const nonEmpty = row.map(normalizeDigitsAndSpaces).filter((c) => c.length > 0);
   if (nonEmpty.length === 0) return true;
-  if (nonEmpty.length === 1 && SUMMARY_PREFIX_RE.test(nonEmpty[0] ?? '')) return true;
-  return SUMMARY_PREFIX_RE.test(nonEmpty[0] ?? '');
+  const first = nonEmpty[0] ?? '';
+  if (!SUMMARY_PREFIX_RE.test(first)) return false;
+  if (nonEmpty.length >= 3 && nonEmpty.slice(1).some((c) => /[0-9]/.test(c))) return false;
+  return true;
 }
 
 function splitCompoundTypeAndCountry(value: string): string {
@@ -75,7 +77,7 @@ function mapRowWithBindings(
       acc.priceCandidates.push(candidate);
     }
   }
-  if (acc.itemName && (!acc.originalNumber || !acc.type) && bindings.length <= 4) {
+  if (acc.itemName && ((!acc.originalNumber && bindings.length >= 5) || ((!acc.originalNumber || !acc.type) && bindings.length <= 4))) {
     splitCondensedDescription(acc.itemName, acc);
   }
   return acc;

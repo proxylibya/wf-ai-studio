@@ -1,6 +1,10 @@
 import { sql } from 'drizzle-orm';
 import { getDb } from '../../../db/client';
 import { searchStats } from '../../../db/schema/index';
+import { handleRepositoryFallback } from '../../../shared/db-fallback';
+import { createLogger } from '../../../shared/logger';
+
+const logger = createLogger('search-stat-repository');
 
 declare global {
   var __wafarSearchStats: Map<string, number> | undefined;
@@ -24,7 +28,8 @@ export class SearchStatRepository {
         })
         .returning({ count: searchStats.count });
       return rows[0]?.count ?? 1;
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'searchStats.incrementDay', err);
       const next = (memorySearchStats.get(dayIso) ?? 0) + 1;
       memorySearchStats.set(dayIso, next);
       return next;
@@ -38,7 +43,8 @@ export class SearchStatRepository {
         .select({ total: sql<number>`coalesce(sum(${searchStats.count}), 0)::int` })
         .from(searchStats);
       return rows[0]?.total ?? 0;
-    } catch {
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'searchStats.sumAll', err);
       let total = 0;
       for (const value of memorySearchStats.values()) total += value;
       return total;

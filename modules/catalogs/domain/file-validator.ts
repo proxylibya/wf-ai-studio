@@ -66,7 +66,11 @@ function matchesMagicBytes(bytes: Uint8Array, signature: FileRule['signature']):
 
 function sanitizeFilename(rawName: string): string {
   const base = path.basename(rawName.trim()).replace(/[\r\n\0/\\]+/g, '_');
-  return base.length > 180 ? base.slice(0, 180) : base;
+  const ext = path.extname(base);
+  const stem = ext.length > 0 ? base.slice(0, -ext.length) : base;
+  const stemChars = Array.from(stem);
+  const maxStem = Math.max(1, 180 - Array.from(ext).length);
+  return (stemChars.length > maxStem ? stemChars.slice(0, maxStem).join('') : stem) + ext;
 }
 
 export function validateUploadFile(input: UploadValidationInput): UploadValidationResult {

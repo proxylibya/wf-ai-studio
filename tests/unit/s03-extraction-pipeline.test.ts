@@ -17,6 +17,8 @@ import {
 import { SearchIndexRepository, indexCatalog } from '../../modules/search/index';
 import {
   CatalogRepository,
+  claimAndProcessPendingCatalogTask,
+  listMyCatalogs,
   retryMyCatalog,
   softDeleteMyCatalog,
   uploadCatalog,
@@ -65,11 +67,14 @@ async function testGoldenFormats(): Promise<void> {
     },
     { repo, storage },
   );
-  expect(xlsxRes.ok && xlsxRes.catalog.status === 'completed').toBe(true);
+  expect(xlsxRes.ok && xlsxRes.catalog.status === 'uploaded').toBe(true);
   if (xlsxRes.ok) {
-    expect(xlsxRes.catalog.supplierName).toBe('النور لقطع الغيار');
-    expect(xlsxRes.catalog.partsCount).toBe(2);
-    expect(xlsxRes.catalog.firstPageMetadataIncomplete).toBe(false);
+    expect(await claimAndProcessPendingCatalogTask(repo, storage)).toBe(true);
+    const done = (await listMyCatalogs('u-s03', repo)).items.find((c) => c.id === xlsxRes.catalog.id);
+    expect(done?.status).toBe('completed');
+    expect(done?.supplierName).toBe('النور لقطع الغيار');
+    expect(done?.partsCount).toBe(2);
+    expect(done?.firstPageMetadataIncomplete).toBe(false);
   }
   const docxRes = await uploadCatalog(
     {
@@ -80,10 +85,13 @@ async function testGoldenFormats(): Promise<void> {
     },
     { repo, storage },
   );
-  expect(docxRes.ok && docxRes.catalog.status === 'completed').toBe(true);
+  expect(docxRes.ok && docxRes.catalog.status === 'uploaded').toBe(true);
   if (docxRes.ok) {
-    expect(docxRes.catalog.supplierName).toBe('الوفاق لبيع قطع السيارات');
-    expect(docxRes.catalog.partsCount).toBe(1);
+    expect(await claimAndProcessPendingCatalogTask(repo, storage)).toBe(true);
+    const done = (await listMyCatalogs('u-s03', repo)).items.find((c) => c.id === docxRes.catalog.id);
+    expect(done?.status).toBe('completed');
+    expect(done?.supplierName).toBe('الوفاق لبيع قطع السيارات');
+    expect(done?.partsCount).toBe(1);
   }
   const pdfRes = await uploadCatalog(
     {
@@ -94,7 +102,13 @@ async function testGoldenFormats(): Promise<void> {
     },
     { repo, storage },
   );
-  expect(pdfRes.ok && pdfRes.catalog.status === 'completed' && pdfRes.catalog.partsCount === 1).toBe(true);
+  expect(pdfRes.ok && pdfRes.catalog.status === 'uploaded').toBe(true);
+  if (pdfRes.ok) {
+    expect(await claimAndProcessPendingCatalogTask(repo, storage)).toBe(true);
+    const done = (await listMyCatalogs('u-s03', repo)).items.find((c) => c.id === pdfRes.catalog.id);
+    expect(done?.status).toBe('completed');
+    expect(done?.partsCount).toBe(1);
+  }
   expect(await countParts()).toBe(4);
   if (xlsxRes.ok) {
     await softDeleteMyCatalog(xlsxRes.catalog.id, 'u-s03', repo);
@@ -112,37 +126,35 @@ async function testScannedOcrAndRetry(): Promise<void> {
       mimeType: 'application/pdf',
       bytes: readGolden('catalog-scanned.pdf'),
     },
-    {
-      repo,
-      storage,
-      extraction: {
-        ocrRunner: async () => {
-          throw new Error('فشل OCR المحلي في استخراج نص مقروء من الصفحة 1');
-        },
-      },
-    },
+    { repo, storage },
   );
   expect(failedUpload.ok).toBe(true);
   if (!failedUpload.ok) return;
-  expect(failedUpload.catalog.status).toBe('failed');
-  expect(failedUpload.catalog.processingError).toContain('OCR');
+  expect(failedUpload.catalog.status).toBe('uploaded');
+  await claimAndProcessPendingCatalogTask(repo, storage, {
+    ocrRunner: async () => {
+      throw new Error('فشل OCR المحلي في استخراج نص مقروء من الصفحة 1');
+    },
+  });
+  const afterFail = (await listMyCatalogs('u-ocr', repo)).items.find((c) => c.id === failedUpload.catalog.id);
+  expect(afterFail?.status).toBe('failed');
+  expect(afterFail?.processingError).toContain('OCR');
 
-  const retried = await retryMyCatalog(failedUpload.catalog.id, 'u-ocr', {
-    repo,
-    storage,
-    extraction: {
+  const retried = await retryMyCatalog(failedUpload.catalog.id, 'u-ocr', { repo, storage });
+  expect(retried.ok && retried.data.catalog.status === 'uploaded').toBe(true);
+  if (retried.ok) {
+    await claimAndProcessPendingCatalogTask(repo, storage, {
       ocrRunner: async () =>
         [
           'شركة الأمل لقطع الغيار - 2026-03-10',
           'رقم الصنف | اسم الصنف | الرقم الأصلي | الشركة | نقدي',
           'S-901 | بطارية تويوتا كامري | BAT-70 | ACDelco | 210.000',
         ].join('\n'),
-    },
-  });
-  expect(retried.ok && retried.data.catalog.status === 'completed').toBe(true);
-  if (retried.ok) {
-    expect(retried.data.catalog.supplierName).toBe('الأمل لقطع الغيار');
-    expect(retried.data.catalog.partsCount).toBe(1);
+    });
+    const afterRetry = (await listMyCatalogs('u-ocr', repo)).items.find((c) => c.id === failedUpload.catalog.id);
+    expect(afterRetry?.status).toBe('completed');
+    expect(afterRetry?.supplierName).toBe('الأمل لقطع الغيار');
+    expect(afterRetry?.partsCount).toBe(1);
   }
 }
 

@@ -1,5 +1,7 @@
 import { afterEach } from 'vitest';
-import { getEnv, resetEnvCacheForTests } from '../shared/env';
+import { enableMemoryFallbackDefaultForTests, getEnv, resetEnvCacheForTests } from '../shared/env';
+
+enableMemoryFallbackDefaultForTests();
 
 afterEach(() => {
   resetEnvCacheForTests();

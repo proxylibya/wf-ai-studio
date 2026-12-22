@@ -28,6 +28,18 @@ async function fetchInitialFiles(
   }
 }
 
+function useActiveJobPolling(active: boolean, setItems: (v: CatalogItemDto[]) => void): void {
+  useEffect(() => {
+    if (!active) return;
+    const timer = setInterval(() => {
+      void fetchMyCatalogs()
+        .then((res) => { if (res.ok) setItems(res.data.items); })
+        .catch(() => undefined);
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [active, setItems]);
+}
+
 export function useMyFiles() {
   const [items, setItems] = useState<CatalogItemDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -39,6 +51,9 @@ export function useMyFiles() {
   const loadFiles = useCallback(async () => {
     await fetchInitialFiles({ setLoading, setAuthRequired, setErrorMsg, setItems });
   }, []);
+
+  const hasActiveJobs = items.some((item) => item.status === 'uploaded' || item.status === 'processing');
+  useActiveJobPolling(hasActiveJobs && !authRequired, setItems);
 
   useEffect(() => {
     void loadFiles();

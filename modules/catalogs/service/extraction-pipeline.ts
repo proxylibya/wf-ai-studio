@@ -27,17 +27,29 @@ export interface ExtractionRunnerOptions {
   legacyConverter?: LegacyOfficeConverter;
 }
 
+async function persistExtractedRows(
+  catalogId: string,
+  supplierId: string,
+  extracted: Awaited<ReturnType<typeof extractParts>>,
+): Promise<number> {
+  const uniqueRows = deduplicateRows(catalogId, normalizeColumns(extracted.pages));
+  const disentangledRows = disentangleForPersistence(uniqueRows);
+  const savedCount = await saveExtractedParts(catalogId, supplierId, disentangledRows);
+  if (savedCount === 0) throw new Error('لم يتم العثور على صفوف قطع صالحة داخل الملف');
+  const missingPriceCount = disentangledRows.filter((row) => row.pricePrimary === null).length;
+  if (missingPriceCount > 0) {
+    logger.info('Rows saved with unavailable/zero price for review', { catalogId, missingPriceCount, savedCount });
+  }
+  await indexCatalog(catalogId);
+  return savedCount;
+}
+
 async function processCatalogBytes(
   catalog: CatalogRecord,
   bytes: Uint8Array,
   options: ExtractionRunnerOptions,
   onMetadata: (incomplete: boolean) => void,
-): Promise<{
-  supplierId: string | null;
-  issuedAt: Date | null;
-  firstPageMetadataIncomplete: boolean;
-  savedCount: number;
-}> {
+): Promise<{ supplierId: string | null; issuedAt: Date | null; firstPageMetadataIncomplete: boolean; savedCount: number }> {
   const extracted = await extractParts({
     fileType: catalog.fileType,
     filename: catalog.originalFilename,
@@ -45,22 +57,14 @@ async function processCatalogBytes(
     ...(options.ocrRunner ? { ocrRunner: options.ocrRunner } : {}),
     ...(options.headerMetadataOcrRunner ? { headerMetadataOcrRunner: options.headerMetadataOcrRunner } : {}),
     ...(options.legacyConverter ? { legacyConverter: options.legacyConverter } : {}),
+    onOcrProgress: (done, total) => logger.info('OCR progress', { catalogId: catalog.id, done, total }),
   });
   const meta = extractFirstPageMetadata(extracted.pages, extracted);
   onMetadata(meta.firstPageMetadataIncomplete);
   const supplier = await upsertSupplierByName(meta.rawSupplierName ?? 'مورد غير محدد');
   if (!supplier) throw new Error('تعذر تحديد سجل المورد لربط القطع المستخرجة');
-  const uniqueRows = deduplicateRows(catalog.id, normalizeColumns(extracted.pages));
-  const disentangledRows = disentangleForPersistence(uniqueRows);
-  const savedCount = await saveExtractedParts(catalog.id, supplier.id, disentangledRows);
-  if (savedCount === 0) throw new Error('لم يتم العثور على صفوف قطع صالحة داخل الملف');
-  await indexCatalog(catalog.id);
-  return {
-    supplierId: meta.rawSupplierName ? supplier.id : null,
-    issuedAt: meta.issuedAt,
-    firstPageMetadataIncomplete: meta.firstPageMetadataIncomplete,
-    savedCount,
-  };
+  const savedCount = await persistExtractedRows(catalog.id, supplier.id, extracted);
+  return { supplierId: supplier.id, issuedAt: meta.issuedAt, firstPageMetadataIncomplete: meta.firstPageMetadataIncomplete, savedCount };
 }
 
 export async function runCatalogExtractionPipeline(
