@@ -4,7 +4,8 @@ export { disentangleForPersistence, disentangleNormalizedRow } from './domain/de
 export { extractFirstPageMetadata, type ExtractMetadataOptions } from './domain/first-page-metadata';
 export { extractLibyanCarAndNotes, extractTechnicalNotes } from './domain/libyan-car-catalog';
 export { extractLibyanPhonesFromText } from './domain/metadata-layers';
-export { extractOemFromText, isValidExplicitOem } from './domain/oem-extractor';
+export { extractOemFromText, isDimensionSpec, isValidExplicitOem } from './domain/oem-extractor';
+export { decodePrintPdfText, hasGarbledPrintPdfEncoding } from './domain/pdf-font-decoder';
 export { extractGeometricTablePage, groupTokensIntoBands } from './domain/pdf-table-geometry';
 export {
   hasArabicText,

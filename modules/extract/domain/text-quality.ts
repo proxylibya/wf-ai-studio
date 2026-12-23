@@ -1,3 +1,4 @@
+import { fixArabicOrthography, normalizeArabicKey } from '../../../shared/arabic-orthography';
 import { TEXT_QUALITY_THRESHOLD } from '../../../shared/constants';
 import type { TextQualityAssessment } from './types';
 
@@ -33,16 +34,11 @@ export function normalizeArabicUnicode(value: string): string {
 export function normalizeDigitsAndSpaces(value: string): string {
   const unicodeClean = normalizeArabicUnicode(value);
   const withLatinDigits = unicodeClean.replace(/[٠-٩۰-۹]/g, (ch) => ARABIC_INDIC_MAP[ch] ?? ch);
-  return withLatinDigits.replace(/[ \t]+/g, ' ').trim();
+  return fixArabicOrthography(withLatinDigits).replace(/[ \t]+/g, ' ').trim();
 }
 
 export function normalizeArabicSearchKey(value: string): string {
-  return normalizeDigitsAndSpaces(value)
-    .replace(/[إأآٱ]/g, 'ا')
-    .replace(/ى/g, 'ي')
-    .replace(/ة/g, 'ه')
-    .replace(/[\u064b-\u065f]/g, '')
-    .toLowerCase();
+  return normalizeArabicKey(normalizeDigitsAndSpaces(value));
 }
 
 function isArabicChar(code: number): boolean {

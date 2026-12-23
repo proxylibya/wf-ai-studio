@@ -1,7 +1,8 @@
 import type { ExtractionFlagCode, LabRowDto } from '../../../shared/contracts/index';
+import { extractBaseCarModel, normalizeYearRangeText } from '../../../shared/libyan-car-catalog';
 import { parsePositiveLibyanPrice } from '../../../shared/price-parser';
 import { extractLibyanCarAndNotes } from './libyan-car-catalog';
-import { extractOemFromText, isValidExplicitOem } from './oem-extractor';
+import { extractOemFromText, isDimensionSpec, isValidExplicitOem } from './oem-extractor';
 import { normalizeDigitsAndSpaces } from './text-quality';
 import type { NormalizedColumnRow, RawPriceCandidate } from './types';
 
@@ -133,17 +134,19 @@ function stripOuterQuotes(raw: string): string {
 }
 
 function evaluateRowFields(row: NormalizedColumnRow) {
-  const rawItemName = normalizeDigitsAndSpaces(row.itemName);
+  const rawItemName = normalizeYearRangeText(normalizeDigitsAndSpaces(row.itemName));
   const explicitOem = stripOuterQuotes(row.originalNumber);
-  const explicitOemValid = explicitOem.length > 0 && isValidExplicitOem(explicitOem);
+  const explicitOemValid = explicitOem.length > 0 && isValidExplicitOem(explicitOem, { allowFourDigit: true });
+  const oemIsDimension = explicitOem.length > 0 && isDimensionSpec(explicitOem);
   const hasInvalidOemSpec = explicitOem.length > 0 && !explicitOemValid;
   const oemRes = explicitOemValid
     ? { originalNumber: explicitOem, secondaryCodes: [], remainingText: rawItemName }
     : extractOemFromText(rawItemName);
   const carRes = extractLibyanCarAndNotes(rawItemName);
-  const sectionCar = !carRes.carModel && row.sectionContext ? extractLibyanCarAndNotes(row.sectionContext).carModel : '';
+  const sectionCar = !carRes.baseCarModel && row.sectionContext ? extractLibyanCarAndNotes(row.sectionContext).baseCarModel : '';
   const explicitModel = stripOuterQuotes(row.carModel);
-  const carModel = explicitModel || carRes.carModel || sectionCar;
+  const carModel = extractBaseCarModel(explicitModel) || carRes.baseCarModel || sectionCar;
+  const technicalNotes = [carRes.technicalNotes, oemIsDimension ? explicitOem : ''].filter(Boolean).join(' · ');
   const sectionType = row.sectionContext ? extractInlineType(row.sectionContext) : '';
   const normalizedType = normalizeTypeOrBrand(stripOuterQuotes(row.type)) || extractInlineType(rawItemName) || sectionType;
   const prices = analyzePrices(row.priceCandidates);
@@ -154,8 +157,8 @@ function evaluateRowFields(row: NormalizedColumnRow) {
     oemFromName: !explicitOemValid && oemRes.originalNumber.length > 0,
     hasInvalidOemSpec,
     carModel,
-    modelFromName: !explicitModel && carRes.carModel.length > 0,
-    technicalNotes: carRes.technicalNotes,
+    modelFromName: !explicitModel && carRes.baseCarModel.length > 0,
+    technicalNotes,
     normalizedType,
     prices,
   };

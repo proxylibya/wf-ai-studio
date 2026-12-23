@@ -15,7 +15,8 @@ export function verifyFormBotGuard(input: BotGuardInput): ApiError | null {
     return createApiError('VALIDATION_ERROR', 'طلب غير صالح');
   }
   const now = input.nowMs ?? Date.now();
-  if (!Number.isFinite(input.formStartedAt) || now - input.formStartedAt < MIN_FORM_FILL_MS) {
+  const elapsed = now - input.formStartedAt;
+  if (!Number.isFinite(input.formStartedAt) || (elapsed >= 0 && elapsed < MIN_FORM_FILL_MS)) {
     return createApiError('RATE_LIMITED', 'يرجى الانتظار لحظة ثم المحاولة مجددا');
   }
   return null;

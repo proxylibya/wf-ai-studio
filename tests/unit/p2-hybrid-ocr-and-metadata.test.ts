@@ -162,11 +162,11 @@ describe('P2 fail-closed OCR and admin override', () => {
   beforeEach(resetInMemoryStores);
 
   it('fails closed on broken-font PDF when OCR is unavailable and supports admin manual metadata override', async () => {
-    const slice = await extractPdfPageSlice(findAssetBySuffix('88721bc2.pdf'), [1]);
+    const slice = await extractPdfPageSlice(findAssetBySuffix('334c59f7.pdf'), [1]);
     setEnvOverrideForTests({ GEMINI_API_KEY: '' });
     try {
       expect(getEnv().GEMINI_API_KEY).toBe('');
-      await expect(extractParts({ fileType: 'PDF', filename: 'broken.pdf', bytes: slice })).rejects.toThrow(/OCR|الرؤية السحابية/);
+      await expect(extractParts({ fileType: 'PDF', filename: 'scanned.pdf', bytes: slice })).rejects.toThrow(/OCR|الرؤية السحابية/);
     } finally {
       setEnvOverrideForTests(null);
     }

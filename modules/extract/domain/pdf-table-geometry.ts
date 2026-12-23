@@ -1,4 +1,5 @@
 import { isRepeatedHeaderRow, type ColumnBinding } from './header-detector';
+import { isFooterOrContactLine, normalizeFooterSignature } from './pdf-footer-filter';
 import {
   findHeaderInBands,
   refineBoundariesWithData,
@@ -96,9 +97,11 @@ function isAnchorBand(cells: string[], boundaries: ColumnBoundary[]): boolean {
   return false;
 }
 
-function isNoiseBand(rawText: string, cells: string[]): boolean {
+function isNoiseBand(rawText: string, cells: string[], repeatedFooters?: Set<string>): boolean {
   const compact = normalizeDigitsAndSpaces(rawText);
   if (!compact || FOOTER_PAGE_RE.test(compact)) return true;
+  if (isFooterOrContactLine(compact, cells)) return true;
+  if (repeatedFooters && repeatedFooters.size > 0 && repeatedFooters.has(normalizeFooterSignature(compact))) return true;
   if (/[\u0900-\u097f\u0250-\u02af]/.test(compact) && !/\d/.test(compact)) return true;
   if (/^(?:صفحة|رقم\s*الصفحة)(?:\s|$|\d)/.test(compact) && cells.filter(Boolean).length <= 2) return true;
   if (/(?:تاريخ\s*الطباع[ةه]|ت\.\s*الطباع[ةه]|رقم\s*الصفح[ةه])/.test(compact) && cells.filter(Boolean).length <= 3) return true;
@@ -134,6 +137,7 @@ function buildPendingEntries(
   bands: HorizontalBand[],
   boundaries: ColumnBoundary[],
   initialContext: string | undefined,
+  repeatedFooters?: Set<string>,
 ): PendingRow[] {
   const entries: PendingRow[] = [];
   const bindings = toColumnBindings(boundaries);
@@ -142,7 +146,7 @@ function buildPendingEntries(
     const rawLine = joinCellTokensRtl(band.tokens);
     const colTokens = assignTokensToColumns(band.tokens, boundaries);
     const cells = colTokens.map((ct) => joinCellTokensRtl(ct));
-    if (isNoiseBand(rawLine, cells) || isRepeatedHeaderRow(cells, bindings)) continue;
+    if (isNoiseBand(rawLine, cells, repeatedFooters) || isRepeatedHeaderRow(cells, bindings)) continue;
     const isAnchor = isAnchorBand(cells, boundaries);
     if (isSectionDividerBand(band, rawLine, isAnchor)) {
       if (MAKE_DIVIDER_RE.test(rawLine) || !/^(?:الجملة|بضاعة)/.test(rawLine)) activeSection = rawLine;
@@ -241,16 +245,18 @@ function pickPageBoundaries(
 export function extractGeometricTablePage(
   tokens: PositionedToken[],
   fallbackBoundaries: ColumnBoundary[] | null,
+  repeatedFooters?: Set<string>,
 ): { page: GeometricPageResult; boundaries: ColumnBoundary[] | null } {
   const bands = groupTokensIntoBands(tokens);
   const headerMatch = findHeaderInBands(bands);
   const inferred = !headerMatch && !fallbackBoundaries ? inferDataDrivenBoundaries(bands) : null;
   const { rawBoundaries, keptFallback } = pickPageBoundaries(headerMatch, fallbackBoundaries, inferred);
   if (!rawBoundaries) {
-    const lines = bands.map((b) => joinCellTokensRtl(b.tokens)).filter(Boolean);
-    const rows = bands.map((b) => splitBandByGaps(b.tokens).map((g) => joinCellTokensRtl(g)));
+    const filtered = bands.filter((b) => !isNoiseBand(joinCellTokensRtl(b.tokens), [joinCellTokensRtl(b.tokens)], repeatedFooters));
+    const lines = filtered.map((b) => joinCellTokensRtl(b.tokens)).filter(Boolean);
+    const rows = filtered.map((b) => splitBandByGaps(b.tokens).map((g) => joinCellTokensRtl(g)));
     return {
-      page: { lines, rows, rawRowTexts: lines, mergedCounts: lines.map(() => 1), sourceRowNumbersList: bands.map((b) => [b.bandIndex]) },
+      page: { lines, rows, rawRowTexts: lines, mergedCounts: lines.map(() => 1), sourceRowNumbersList: filtered.map((b) => [b.bandIndex]) },
       boundaries: null,
     };
   }
@@ -260,7 +266,7 @@ export function extractGeometricTablePage(
   const dataBands = bands.slice(headerIdx + 1);
   const boundaries = splitWideItemNameBoundaries(refineBoundariesWithData(rawBoundaries, dataBands), dataBands);
   const initialContext = extractInitialSectionContext(preHeaderBands);
-  const stitched = stitchContinuationBands(buildPendingEntries(dataBands, boundaries, initialContext));
+  const stitched = stitchContinuationBands(buildPendingEntries(dataBands, boundaries, initialContext, repeatedFooters));
   const useLabels = keptFallback || boundaries.length !== rawBoundaries.length;
   const headerCells = useLabels
     ? boundaries.map((b) => b.headerLabel)

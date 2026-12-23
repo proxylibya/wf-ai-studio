@@ -62,6 +62,7 @@ describe('auth schemas, bot guard, lock, and cookie helpers', () => {
     expect(verifyFormBotGuard({ website: 'spam', formStartedAt: now - 5000, nowMs: now })).not.toBeNull();
     expect(verifyFormBotGuard({ website: '', formStartedAt: now - 500, nowMs: now })).not.toBeNull();
     expect(verifyFormBotGuard({ website: '', formStartedAt: now - 3000, nowMs: now })).toBeNull();
+    expect(verifyFormBotGuard({ website: '', formStartedAt: now + 5000, nowMs: now })).toBeNull();
 
     expect(isAccountLocked({ lockedUntil: new Date(now + 60_000) }, new Date(now))).toBe(true);
     expect(isAccountLocked({ lockedUntil: new Date(now - 1000) }, new Date(now))).toBe(false);

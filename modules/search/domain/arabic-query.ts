@@ -1,17 +1,13 @@
 import { ilike, or, sql, type SQL } from 'drizzle-orm';
 import { parts } from '../../../db/schema/index';
-
-const ARABIC_DIACRITICS_RE = /[\u064B-\u0652\u0670]/g;
+import {
+  buildReversedOemVariant,
+  expandArabicTokenSynonyms,
+  normalizeArabicKey,
+} from '../../../shared/arabic-orthography';
 
 export function normalizeArabicSearchText(input: string): string {
-  return input
-    .trim()
-    .replace(ARABIC_DIACRITICS_RE, '')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ى/g, 'ي')
-    .replace(/ة/g, 'ه')
-    .replace(/\s+/g, ' ')
-    .toLowerCase();
+  return normalizeArabicKey(input);
 }
 
 function stemArabicToken(token: string): string {
@@ -35,29 +31,53 @@ function tokenizeArabicSearchQuery(query: string): string[] {
   return normalized.split(' ').filter((token) => token.length > 0);
 }
 
+function tokenMatchesHaystack(
+  rawToken: string,
+  normalizedHaystack: string,
+  stemmedHaystackWords: string[],
+): boolean {
+  const variants = new Set(expandArabicTokenSynonyms(rawToken));
+  const reversedOem = buildReversedOemVariant(rawToken);
+  if (reversedOem) variants.add(reversedOem.toLowerCase());
+
+  for (const variant of variants) {
+    if (normalizedHaystack.includes(variant)) return true;
+    const stem = stemArabicToken(variant);
+    if (stem.length >= 3 && stemmedHaystackWords.some((word) => word === stem || word.includes(stem))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function matchesArabicTokensInMemory(haystack: string, query: string): boolean {
   const tokens = tokenizeArabicSearchQuery(query);
   if (tokens.length === 0) return true;
   const normalizedHaystack = normalizeArabicSearchText(haystack);
   const haystackWords = normalizedHaystack.split(/[\s\-_/.,()]+/).filter(Boolean);
   const stemmedHaystackWords = haystackWords.map(stemArabicToken);
-
-  return tokens.every((token) => {
-    if (normalizedHaystack.includes(token)) return true;
-    const stem = stemArabicToken(token);
-    if (stem.length < 3) return false;
-    return stemmedHaystackWords.some((word) => word === stem || word.includes(stem));
-  });
+  return tokens.every((token) => tokenMatchesHaystack(token, normalizedHaystack, stemmedHaystackWords));
 }
 
 export function buildPostgresSearchCondition(query: string): SQL | undefined {
   const trimmed = query.trim();
   if (!trimmed) return undefined;
-  const pattern = `%${trimmed}%`;
-  return or(
-    ilike(parts.itemNumber, pattern),
-    ilike(parts.itemName, pattern),
-    ilike(parts.originalNumber, pattern),
+  const tokens = tokenizeArabicSearchQuery(trimmed);
+  const patterns = new Set<string>([trimmed, ...tokens.flatMap((t) => expandArabicTokenSynonyms(t))]);
+  const reversedOem = buildReversedOemVariant(trimmed);
+  if (reversedOem) patterns.add(reversedOem);
+
+  const clauses: SQL[] = [];
+  for (const term of patterns) {
+    const pattern = `%${term}%`;
+    clauses.push(
+      ilike(parts.itemNumber, pattern),
+      ilike(parts.itemName, pattern),
+      ilike(parts.originalNumber, pattern),
+      ilike(parts.carModel, pattern),
+    );
+  }
+  clauses.push(
     sql`to_tsvector(
       'arabic',
       coalesce(${parts.itemName}, '') || ' ' ||
@@ -67,4 +87,5 @@ export function buildPostgresSearchCondition(query: string): SQL | undefined {
       coalesce(${parts.type}, '')
     ) @@ plainto_tsquery('arabic', ${trimmed})`,
   );
+  return or(...clauses);
 }

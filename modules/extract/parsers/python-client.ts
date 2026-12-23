@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { getEnv } from '../../../shared/env';
+import { createLogger } from '../../../shared/logger';
 import type { ExtractedCatalogData, RawExtractedPage } from '../domain/types';
+
+const logger = createLogger('extract-python-client');
 
 const PythonPageSchema = z.object({
   pageNumber: z.number().int().positive(),
@@ -72,9 +75,23 @@ export async function tryExtractViaPythonService(
       body: buildFormData(filename, bytes),
       signal: controller.signal,
     });
-    if (!response.ok) return null;
-    return parsePythonPayload(await response.json());
-  } catch {
+    if (!response.ok) {
+      logger.warn('Python extractor returned non-OK status; falling back to local engine', {
+        filename,
+        status: response.status,
+      });
+      return null;
+    }
+    const parsed = parsePythonPayload(await response.json());
+    if (!parsed) {
+      logger.warn('Python extractor payload failed validation; falling back to local engine', { filename });
+    }
+    return parsed;
+  } catch (err: unknown) {
+    logger.warn('Python extractor request failed; falling back to local engine', {
+      filename,
+      reason: err instanceof Error ? err.message : String(err),
+    });
     return null;
   } finally {
     clearTimeout(timeout);

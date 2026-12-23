@@ -85,6 +85,6 @@ describe('P0 live pipeline unified with V2 extraction engine', () => {
       'merchant',
     );
     expect(oemSearch.items.length).toBeGreaterThan(0);
-    expect(oemSearch.items[0]?.originalNumber).toBe('4Y100-93860');
+    expect(oemSearch.items[0]?.originalNumber).toBe('93860-4Y100');
   }, 30_000);
 });

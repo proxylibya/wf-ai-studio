@@ -4,6 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatLibyanPhoneInput, requestSignIn } from '../lib/auth-client';
 
+async function waitMinFormDelay(startedAt: number): Promise<number> {
+  const formStartedAt = startedAt || Date.now() - 2000;
+  const remainingMs = 1600 - (Date.now() - formStartedAt);
+  if (remainingMs > 0) await new Promise((resolve) => setTimeout(resolve, remainingMs));
+  return formStartedAt;
+}
+
 export function useSignInForm(scope: 'merchant' | 'admin') {
   const router = useRouter();
   const startedAtRef = useRef(0);
@@ -14,7 +21,7 @@ export function useSignInForm(scope: 'merchant' | 'admin') {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    startedAtRef.current = Date.now();
+    if (startedAtRef.current === 0) startedAtRef.current = Date.now();
   }, []);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -22,7 +29,7 @@ export function useSignInForm(scope: 'merchant' | 'admin') {
     setErrorMsg(null);
     setSubmitting(true);
     try {
-      const formStartedAt = startedAtRef.current || Date.now() - 2000;
+      const formStartedAt = await waitMinFormDelay(startedAtRef.current);
       const result = await requestSignIn(
         { phone: formatLibyanPhoneInput(phone), password, website, formStartedAt },
         scope,

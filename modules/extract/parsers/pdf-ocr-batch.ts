@@ -10,6 +10,12 @@ export interface OcrPendingPage {
   footerLines: string[];
 }
 
+export interface OcrBatchResult {
+  pages: Map<number, RawExtractedPage>;
+  warning: string | null;
+  skippedCount: number;
+}
+
 interface OcrFatalState {
   hasError: boolean;
   error: unknown;
@@ -47,16 +53,15 @@ function buildOcrPage(item: OcrPendingPage, text: string): RawExtractedPage {
   };
 }
 
-async function ensureOcrAvailability(pendingCount: number, hasCustomRunner: boolean): Promise<void> {
+async function checkOcrAvailability(pendingCount: number, hasCustomRunner: boolean): Promise<string | null> {
   const localAvailable = hasCustomRunner || (await hasLocalTesseractBinary());
   if (!hasCustomRunner && !localAvailable && !isGeminiVisionConfigured()) {
-    throw new Error('طبقة النص تالفة ولا يتوفر محرك OCR محلي أو إعداد الرؤية السحابية (يحتاج معالجة OCR / مراجعة)');
+    return 'طبقة النص تالفة ولا يتوفر محرك OCR محلي أو إعداد الرؤية السحابية (يحتاج معالجة OCR / مراجعة)';
   }
   if (!localAvailable && pendingCount > EXTRACTION_LIMITS.MAX_CLOUD_OCR_PAGES) {
-    throw new Error(
-      `يتطلب الكشف معالجة بصرية لعدد ${pendingCount} صفحة تتجاوز سقف الدفعة السحابية (${EXTRACTION_LIMITS.MAX_CLOUD_OCR_PAGES} صفحة) — يحتاج معالجة OCR محلية`,
-    );
+    return `يتطلب الكشف معالجة بصرية لعدد ${pendingCount} صفحة تتجاوز سقف الدفعة السحابية (${EXTRACTION_LIMITS.MAX_CLOUD_OCR_PAGES} صفحة) — يحتاج معالجة OCR محلية`;
   }
+  return null;
 }
 
 async function runOcrWorkerLoop(
@@ -91,35 +96,43 @@ async function runOcrWorkerLoop(
   }
 }
 
+function buildPartialWarning(reason: string, skippedCount: number): string {
+  return `تم استخراج الصفوف المتاحة جزئياً وتخطي ${skippedCount} صفحة بحاجة لمعالجة OCR/مراجعة: ${reason}`;
+}
+
 export async function runOcrForPendingPages(
   pending: OcrPendingPage[],
   bytes: Uint8Array,
   ocrRunner: OcrRunner,
   options: {
     hasCustomRunner: boolean;
+    acceptedTextPagesCount?: number | undefined;
     onProgress?: ((done: number, total: number) => void) | undefined;
     deadlineMs?: number | undefined;
   },
-): Promise<Map<number, RawExtractedPage>> {
+): Promise<OcrBatchResult> {
   const out = new Map<number, RawExtractedPage>();
-  if (pending.length === 0) return out;
-  await ensureOcrAvailability(pending.length, options.hasCustomRunner);
+  if (pending.length === 0) return { pages: out, warning: null, skippedCount: 0 };
+  const hasSavedText = (options.acceptedTextPagesCount ?? 0) > 0;
+  const unavailableReason = await checkOcrAvailability(pending.length, options.hasCustomRunner);
+  if (unavailableReason) {
+    if (hasSavedText) return { pages: out, warning: buildPartialWarning(unavailableReason, pending.length), skippedCount: pending.length };
+    throw new Error(unavailableReason);
+  }
   const fatal: OcrFatalState = { hasError: false, error: null };
   const deadlineAt = options.deadlineMs ? Date.now() + options.deadlineMs : null;
   let cursor = 0;
   let completed = 0;
   const workerCount = Math.min(EXTRACTION_LIMITS.OCR_CONCURRENCY, pending.length);
-  const workerState = {
-    fatal,
-    out,
-    deadlineAt,
-    nextIndex: () => pending[cursor++],
-    markCompleted: () => {
-      completed += 1;
-      options.onProgress?.(completed, pending.length);
-    },
-  };
-  await Promise.all(Array.from({ length: workerCount }, () => runOcrWorkerLoop(pending, bytes, ocrRunner, workerState)));
-  if (fatal.hasError) throw fatal.error;
-  return out;
+  await Promise.all(Array.from({ length: workerCount }, () => runOcrWorkerLoop(pending, bytes, ocrRunner, {
+    fatal, out, deadlineAt, nextIndex: () => pending[cursor++],
+    markCompleted: () => { completed += 1; options.onProgress?.(completed, pending.length); },
+  })));
+  if (fatal.hasError) {
+    const skippedCount = Math.max(0, pending.length - out.size);
+    const reason = fatal.error instanceof Error ? fatal.error.message : String(fatal.error);
+    if (hasSavedText || out.size > 0) return { pages: out, warning: buildPartialWarning(reason, skippedCount), skippedCount };
+    throw fatal.error;
+  }
+  return { pages: out, warning: null, skippedCount: 0 };
 }

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { extractLibyanPhonesFromText } from '../domain/metadata-layers';
+import { decodePrintPdfText } from '../domain/pdf-font-decoder';
 import { joinCellTokensRtl, type PositionedToken } from '../domain/rtl-bidi';
 import { hasGarbledHeaderLines, normalizeDigitsAndSpaces } from '../domain/text-quality';
 import type { PdfDocumentMetadata, RawExtractedPage } from '../domain/types';
@@ -136,7 +137,7 @@ function toPositionedTokens(rawItems: unknown[]): PositionedToken[] {
     if (typeof c.str !== 'string' || !Array.isArray(c.transform)) continue;
     if (c.str.trim().length === 0) continue;
     out.push({
-      str: c.str,
+      str: decodePrintPdfText(c.str),
       x: Number(c.transform[4] ?? 0),
       y: Number(c.transform[5] ?? 0),
       width: typeof c.width === 'number' ? c.width : 0,
@@ -162,7 +163,7 @@ function buildLineBands(tokens: PositionedToken[], raw: boolean): string[] {
 }
 
 function extractFooterLinesFromTokens(tokens: PositionedToken[], pageHeight: number): string[] {
-  const cutoffY = Math.max(pageHeight * 0.16, 80);
+  const cutoffY = Math.min(pageHeight * 0.1, 72);
   const bottom = tokens.filter((t) => t.y <= cutoffY);
   return buildLineBands(bottom, false);
 }

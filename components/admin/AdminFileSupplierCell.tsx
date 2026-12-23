@@ -27,6 +27,11 @@ export function AdminFileSupplierCell({ row }: { row: AdminCatalogItemDto }) {
       {supSource ? (
         <div className="text-[11px] text-slate-500 dark:text-slate-400">مصدر المورد: {supSource}</div>
       ) : null}
+      {row.headerPhones && row.headerPhones.length > 0 ? (
+        <div className="text-[11px] font-mono-digits text-slate-600 dark:text-slate-300" dir="ltr">
+          {row.headerPhones.slice(0, 2).join(' · ')}
+        </div>
+      ) : null}
       {row.supplierWarning ? (
         <p className="whitespace-normal break-words text-[11px] leading-snug text-amber-700 dark:text-amber-300">
           {row.supplierWarning}

@@ -27,6 +27,8 @@ const EnvSchema = z.object({
   EXTRACTOR_SERVICE_URL: z.string().default(''),
   EXTRACTOR_TIMEOUT_MS: z.coerce.number().int().positive().default(180_000),
   GEMINI_API_KEY: z.string().default(''),
+  GEMINI_OCR_MODEL: z.enum(['gemini-3.5-flash-lite', 'gemini-helium']).default('gemini-3.5-flash-lite'),
+  OCR_DEADLINE_MS: z.coerce.number().int().positive().default(60_000),
   ALLOW_MEMORY_FALLBACK: z.enum(['true', 'false']).default('false'),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
 });

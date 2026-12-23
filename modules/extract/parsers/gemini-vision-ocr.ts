@@ -5,9 +5,8 @@ import { createLogger } from '../../../shared/logger';
 import type { HeaderOcrMetadataResult } from '../domain/types';
 
 const logger = createLogger('extract-gemini-vision');
-const GEMINI_OCR_MODEL = 'gemini-helium';
-const MAX_RETRY_ATTEMPTS = 3;
-const PER_CALL_TIMEOUT_MS = 45_000;
+const MAX_RETRY_ATTEMPTS = 2;
+const PER_CALL_TIMEOUT_MS = 25_000;
 
 async function withTimeout<T>(label: string, ms: number, promise: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -70,8 +69,13 @@ function getGeminiClient(): GoogleGenAI {
   });
 }
 
+function isDailyQuotaExhausted(msg: string): boolean {
+  return /(?:per\s*day|daily\s*quota|free\s*tier|limit:\s*\d+\s*requests\s*per\s*day)/i.test(msg);
+}
+
 function isRetryableError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
+  if (isDailyQuotaExhausted(msg)) return false;
   return /(?:429|500|502|503|504|RESOURCE_EXHAUSTED|UNAVAILABLE|DEADLINE_EXCEEDED|ECONNRESET|ETIMEDOUT)/i.test(msg);
 }
 
@@ -80,8 +84,8 @@ function mapGeminiVisionError(err: unknown, contextLabel: string): Error {
   if (/API_KEY_INVALID|PERMISSION_DENIED|401|403/i.test(msg)) {
     return new Error(`تعذر تشغيل الرؤية السحابية (${contextLabel}): مفتاح الخدمة غير صالح أو مرفوض`);
   }
-  if (/RESOURCE_EXHAUSTED|429/i.test(msg)) {
-    return new Error(`تم تجاوز حد طلبات الرؤية السحابية (${contextLabel}) — يحتاج الملف معالجة OCR محلية أو إعادة المحاولة لاحقاً`);
+  if (isDailyQuotaExhausted(msg) || /RESOURCE_EXHAUSTED|429/i.test(msg)) {
+    return new Error(`تم استنفاد حصة الرؤية السحابية (${contextLabel}) — يحتاج الملف معالجة OCR محلية أو مراجعة لاحقة`);
   }
   return new Error(`فشل البديل البصري السحابي (${contextLabel}): ${msg.slice(0, 120)}`);
 }
@@ -150,7 +154,7 @@ export async function extractPdfPageViaGeminiVision(input: {
       `صفحة ${input.pageNumber}`,
       PER_CALL_TIMEOUT_MS,
       ai.interactions.create({
-        model: GEMINI_OCR_MODEL,
+        model: getEnv().GEMINI_OCR_MODEL,
         input: [
           { type: 'document', mime_type: 'application/pdf', data: toBase64Pdf(input.pagePdfBytes) },
           { type: 'text', text: prompt },
@@ -191,7 +195,7 @@ export async function extractHeaderMetadataViaGeminiVision(input: {
       'ترويسة الصفحة الأولى',
       PER_CALL_TIMEOUT_MS,
       ai.interactions.create({
-        model: GEMINI_OCR_MODEL,
+        model: getEnv().GEMINI_OCR_MODEL,
         input: [
           { type: 'document', mime_type: 'application/pdf', data: toBase64Pdf(input.croppedPdfBytes) },
           { type: 'text', text: prompt },

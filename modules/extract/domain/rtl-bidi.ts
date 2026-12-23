@@ -30,6 +30,23 @@ function estimateWidth(token: PositionedToken): number {
   return Math.max(token.width, token.str.length * 3.5);
 }
 
+function fixReversedHyphenOem(ltr: PositionedToken[], joined: string): string {
+  if (ltr.length === 2) {
+    const left = ltr[0]?.str.trim() ?? '';
+    const right = ltr[1]?.str.trim() ?? '';
+    if (/^[A-Z0-9]{4,6}$/i.test(left) && /^[-.]\d{5}$/.test(right)) {
+      const sep = right[0] ?? '-';
+      return `${right.slice(1)}${sep}${left}`;
+    }
+    if (/^\d{5}[-.]$/.test(left) && /^[A-Z0-9]{4,6}$/i.test(right)) {
+      return `${left}${right}`;
+    }
+  }
+  return joined.replace(/\b([A-Z0-9]{4,6})([-.])(\d{5})\b/gi, (_m, a: string, sep: string, b: string) =>
+    /[A-Z]/i.test(a) && !/^\d{5}$/.test(a) ? `${b}${sep}${a}` : `${a}${sep}${b}`,
+  );
+}
+
 function joinLtrRun(tokens: PositionedToken[]): string {
   const ltr = [...tokens].sort((a, b) => a.x - b.x);
   let out = ltr[0]?.str ?? '';
@@ -40,7 +57,7 @@ function joinLtrRun(tokens: PositionedToken[]): string {
     const gap = cur.x - (prev.x + estimateWidth(prev));
     out += gap <= TIGHT_GLYPH_GAP_PT && prev.width > 0 ? cur.str : ` ${cur.str}`;
   }
-  return out;
+  return fixReversedHyphenOem(ltr, out);
 }
 
 function shouldGlueRtlPair(rightTok: PositionedToken, leftTok: PositionedToken): boolean {

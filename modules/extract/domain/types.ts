@@ -76,6 +76,8 @@ export interface ExtractedCatalogData {
   matchedSupplierId?: string | null | undefined;
   matchedSupplierName?: string | null | undefined;
   matchedSupplierSource?: 'header-fingerprint' | 'phone-match' | null | undefined;
+  ocrWarning?: string | null | undefined;
+  ocrSkippedPages?: number | undefined;
 }
 
 export interface FirstPageMetadata {

@@ -74,6 +74,8 @@ function mapAdminCatalogRow(
     supplierSource: item.supplierSource,
     issuedAtSource: item.issuedAtSource,
     supplierWarning: item.supplierWarning,
+    headerPhones: item.headerPhones,
+    headerFingerprint: item.headerFingerprint,
     originalFilename: item.originalFilename,
     fileType: item.fileType,
     fileSizeBytes: item.fileSizeBytes,

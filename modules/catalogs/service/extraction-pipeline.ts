@@ -20,6 +20,7 @@ import {
   upsertSupplierByName,
 } from '../../suppliers/index';
 import type { MetadataSource } from '../../../shared/constants';
+import { getEnv } from '../../../shared/env';
 import { createLogger } from '../../../shared/logger';
 import type {
   CatalogRecord,
@@ -217,6 +218,7 @@ async function processCatalogBytes(
   }
   const extracted = await extractParts({
     fileType: catalog.fileType, filename: catalog.originalFilename, bytes,
+    ocrDeadlineMs: getEnv().OCR_DEADLINE_MS,
     ...(stage1?.matchedSupplierName ? { matchedSupplierName: stage1.matchedSupplierName } : {}),
     ...(stage1?.matchedSupplierSource ? { matchedSupplierSource: stage1.matchedSupplierSource } : {}),
     ...(options.ocrRunner ? { ocrRunner: options.ocrRunner } : {}),
@@ -225,13 +227,15 @@ async function processCatalogBytes(
     onOcrProgress: (done, total) => logger.info('OCR progress', { catalogId: catalog.id, done, total }),
   });
   const { meta, supplierId } = await resolveFinalMetaAndSupplier(stage1, extracted);
-  onMetadata(meta.firstPageMetadataIncomplete);
+  const combinedWarning = [meta.supplierWarning, extracted.ocrWarning].filter((v): v is string => Boolean(v && v.trim())).join(' | ') || null;
+  const incomplete = meta.firstPageMetadataIncomplete || Boolean(extracted.ocrWarning);
+  onMetadata(incomplete);
   const savedCount = await persistExtractedRows(catalog.id, supplierId, extracted);
   return {
-    supplierId, issuedAt: meta.issuedAt, firstPageMetadataIncomplete: meta.firstPageMetadataIncomplete,
+    supplierId, issuedAt: meta.issuedAt, firstPageMetadataIncomplete: incomplete,
     headerFingerprint: meta.headerFingerprint ?? null, headerPhones: meta.headerPhones ?? [],
     supplierSource: meta.supplierSource ?? null, issuedAtSource: meta.issuedAtSource ?? null,
-    supplierWarning: meta.supplierWarning ?? null, savedCount,
+    supplierWarning: combinedWarning, savedCount,
   };
 }
 

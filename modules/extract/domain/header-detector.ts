@@ -88,6 +88,7 @@ const EXACT_RULES: Array<{ bucket: TargetBucket; patterns: RegExp[] }> = [
     patterns: [
       /اسم\s*الصنف/,
       /البيان/,
+      /الينان/,
       /الماده/,
       /^الصنف$/,
       /الوصف\s*الفني/,

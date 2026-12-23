@@ -23,7 +23,7 @@ const EXCLUDED_TOKENS = new Set([
 
 const YEAR_RE = /^(?:19[89]\d|20[0-3]\d)$/;
 const DECIMAL_SPEC_RE = /^\d{1,3}\.\d{1,3}$/;
-const DIMENSION_RE = /^\d+(?:\.\d+)?[*x×]\d+(?:[*x×]\d+)?$/i;
+const DIMENSION_RE = /^(?:[A-Z]{0,2}\d+(?:\.\d+)?[*x×]\d+(?:\.\d+)?(?:[*x×-]{1,2}\d+(?:\.\d+)?)?)$/i;
 const HYUNDAI_X_SUFFIX_RE = /^\dX\d{3}$/i;
 const SLASH_DIMENSION_RE = /^\d{2,4}\/\d+(?:\.\d+)?$/;
 const RANGE_YEAR_RE = /^(?:19|20)\d{2}[-/](?:19|20)?\d{2}$/;
@@ -35,7 +35,8 @@ const BELT_OEM_RE = /^[2-9]PK\d{3,4}$/i;
 const ALPHA_NUM_OEM_RE = /^(?=[A-Z0-9]{4,14}$)(?=.*\d)(?=.*[A-Z])[A-Z0-9]+$/i;
 const LONG_NUM_OEM_RE = /^\d{6,12}$/;
 const SHORT_NUM_OEM_RE = /^\d{5}$/;
-const DOT_OEM_RE = /^\d{2}\.[A-Z0-9]{4,6}$/i;
+const FOUR_DIGIT_OEM_RE = /^\d{4}$/;
+const DOT_OEM_RE = /^\d{2,5}\.[A-Z0-9]{4,6}$/i;
 const SHORT_CODE_RE = /^(?:[A-Z0-9]{2,4}[A-Z]|[A-Z]\d[A-Z]?)$/i;
 
 function stripPunctuation(raw: string): string {
@@ -147,17 +148,24 @@ const INVALID_OEM_SPEC_RE = /^(?:(?:6|12|24|36|48)V(?:\d{1,4}W?(?:\/\d{1,4}W?)?)
 const PUNCT_ONLY_RE = /^[\s+_.,:;/\\\-*()[\]{}"'«»]+$/;
 const ARABIC_WORD_RE = /[\u0600-\u06ff]/;
 
-export function isValidExplicitOem(raw: string): boolean {
+export function isDimensionSpec(raw: string): boolean {
+  const clean = normalizeDigitsAndSpaces(raw).trim();
+  if (DOT_OEM_RE.test(clean)) return false;
+  return DIMENSION_RE.test(clean) && !HYUNDAI_X_SUFFIX_RE.test(clean);
+}
+
+export function isValidExplicitOem(raw: string, options: { allowFourDigit?: boolean } = {}): boolean {
   const clean = normalizeDigitsAndSpaces(raw).replace(/^['"«»]+|['"«»]+$/g, '').trim();
   if (!clean || clean.length < 3 || clean.length > 28) return false;
   if (PUNCT_ONLY_RE.test(clean)) return false;
   if (ARABIC_WORD_RE.test(clean)) return false;
   if (DECIMAL_SPEC_RE.test(clean)) return false;
-  if (DIMENSION_RE.test(clean) && !HYUNDAI_X_SUFFIX_RE.test(clean)) return false;
-  if (/^\d{1,4}$/.test(clean)) return false;
-  if (YEAR_RE.test(clean) || RANGE_YEAR_RE.test(clean)) return false;
+  if (isDimensionSpec(clean)) return false;
+  if (YEAR_RE.test(clean) || RANGE_YEAR_RE.test(clean) || SHORT_YEAR_RANGE_RE.test(clean)) return false;
   if (INVALID_OEM_SPEC_RE.test(clean)) return false;
   if (EXCLUDED_TOKENS.has(clean.toUpperCase())) return false;
+  if (FOUR_DIGIT_OEM_RE.test(clean)) return Boolean(options.allowFourDigit);
+  if (/^\d{1,3}$/.test(clean)) return false;
   if (!/[A-Za-z0-9]{3}/.test(clean.replace(/[-/.]/g, ''))) return false;
   return true;
 }

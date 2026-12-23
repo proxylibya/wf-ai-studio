@@ -8,7 +8,7 @@ import type { ExtractedCatalogData, ExtractFileInput } from '../domain/types';
 
 export async function extractParts(input: ExtractFileInput): Promise<ExtractedCatalogData> {
   const pythonResult = await tryExtractViaPythonService(input.filename, input.bytes);
-  if (pythonResult && pythonResult.pages.length > 0) {
+  if (pythonResult && pythonResult.pages.some((p) => p.rows.length > 0)) {
     return { ...pythonResult, filename: input.filename };
   }
   const legacyConverter = input.legacyConverter ?? convertLegacyOfficeFile;

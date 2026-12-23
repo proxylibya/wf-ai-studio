@@ -54,9 +54,17 @@ export class SearchIndexRepository {
       return total;
     } catch (err: unknown) {
       handleRepositoryFallback(logger, 'search.indexCatalog', err);
-      const existing = memoryIndexedCatalogs.get(catalogId) ?? 0;
-      memoryIndexedCatalogs.set(catalogId, existing);
-      return existing;
+      const rawParts: unknown = Reflect.get(globalThis, '__wafarParts');
+      let count = 0;
+      if (rawParts instanceof Map) {
+        for (const rec of rawParts.values()) {
+          if (rec && typeof rec === 'object' && (rec as { catalogId?: unknown }).catalogId === catalogId) {
+            count += 1;
+          }
+        }
+      }
+      memoryIndexedCatalogs.set(catalogId, count);
+      return count;
     }
   }
 

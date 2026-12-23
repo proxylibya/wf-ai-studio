@@ -46,20 +46,20 @@ describe('in-process catalog queue runner', () => {
     );
     const badBytes = new Uint8Array(
       fs.readFileSync(
-        path.join(process.cwd(), 'public/assets/aistudio/____________________________________25_06_2026_791eaed3.pdf'),
+        path.join(process.cwd(), 'public/assets/aistudio/_____________________________334c59f7.pdf'),
       ),
     );
-    const badUpload = await uploadCatalog({ userId: 'u-queue', filename: 'andalus-large.pdf', mimeType: 'application/pdf', bytes: badBytes });
+    const badUpload = await uploadCatalog({ userId: 'u-queue', filename: 'scanned-large.pdf', mimeType: 'application/pdf', bytes: badBytes });
     const goodUpload = await uploadCatalog({ userId: 'u-queue', filename: 'catalog-sample.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', bytes: goodBytes });
     expect(badUpload.ok && goodUpload.ok).toBe(true);
     kickCatalogQueue();
     kickCatalogQueue();
     await waitForAllSettled('u-queue');
     const { items } = await listMyCatalogs('u-queue');
-    const bad = items.find((c) => c.originalFilename === 'andalus-large.pdf');
+    const bad = items.find((c) => c.originalFilename === 'scanned-large.pdf');
     const good = items.find((c) => c.originalFilename === 'catalog-sample.xlsx');
     expect(bad?.status).toBe('failed');
-    expect(bad?.processingError).toContain('144');
+    expect(bad?.processingError).toContain('52');
     expect(good?.status).toBe('completed');
     expect(good?.partsCount).toBe(2);
     expect(getInProcessQueueActiveWorkers()).toBe(0);
@@ -70,14 +70,14 @@ describe('OCR batch cancellation', () => {
   it('stops sibling OCR workers after the first fatal error', async () => {
     const scannedBytes = new Uint8Array(
       fs.readFileSync(
-        path.join(process.cwd(), 'public/assets/aistudio/_______________________647d9bf7_b13b_45fd_9a79_af81db36c448_88721bc2.pdf'),
+        path.join(process.cwd(), 'public/assets/aistudio/_____________________________334c59f7.pdf'),
       ),
     );
     let calls = 0;
     await expect(
       extractParts({
         fileType: 'PDF',
-        filename: 'al-barari.pdf',
+        filename: 'scanned-334c59f7.pdf',
         bytes: scannedBytes,
         ocrRunner: async () => {
           calls += 1;

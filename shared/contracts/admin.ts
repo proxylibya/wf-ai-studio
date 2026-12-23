@@ -87,6 +87,8 @@ const AdminCatalogItemSchema = z.object({
   supplierSource: z.enum(METADATA_SOURCES).nullable(),
   issuedAtSource: z.enum(METADATA_SOURCES).nullable(),
   supplierWarning: z.string().nullable(),
+  headerPhones: z.array(z.string()).optional(),
+  headerFingerprint: z.string().nullable().optional(),
   originalFilename: z.string(),
   fileType: z.enum(['Excel', 'PDF', 'Word']),
   fileSizeBytes: z.number().int().nonnegative(),
