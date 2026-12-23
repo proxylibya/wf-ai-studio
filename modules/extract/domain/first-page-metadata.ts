@@ -3,6 +3,7 @@ import {
   extractDateFromFooters,
   extractFromFilenameFallback,
   extractFromPdfInfo,
+  extractLibyanPhonesFromText,
   hasGarbledOrReversedArabic,
   looksLikeTableHeader,
   parseIssueDateFromText,
@@ -17,6 +18,12 @@ export interface ExtractMetadataOptions {
   headerSupplierOverride?: string | null | undefined;
   headerIssuedAtOverride?: string | null | undefined;
   headerMetadataConfidence?: number | undefined;
+  headerFingerprint?: string | null | undefined;
+  headerPhones?: string[] | undefined;
+  headerGarbled?: boolean | undefined;
+  hasHeaderImage?: boolean | undefined;
+  matchedSupplierName?: string | null | undefined;
+  matchedSupplierSource?: 'header-fingerprint' | 'phone-match' | null | undefined;
 }
 
 interface ResolvedSupplier {
@@ -32,20 +39,29 @@ interface ResolvedDate {
   source: MetadataSource | null;
 }
 
-function collectPreHeaderLines(firstPage: RawExtractedPage): { lines: string[]; skippedGarbled: boolean } {
-  const preHeader: string[] = [];
-  let skippedGarbled = false;
-  for (const rawLine of firstPage.lines.slice(0, 12)) {
-    const line = normalizeDigitsAndSpaces(rawLine);
-    if (!line) continue;
-    if (hasGarbledOrReversedArabic(line)) {
+function collectPreHeaderLines(firstPage: RawExtractedPage): {
+  cleanLines: string[];
+  rawLinesForDate: string[];
+  skippedGarbled: boolean;
+} {
+  const sourceLines = (firstPage.rawLines && firstPage.rawLines.length > 0 ? firstPage.rawLines : firstPage.lines).slice(0, 14);
+  const cleanLines: string[] = [];
+  const rawLinesForDate: string[] = [];
+  let skippedGarbled = Boolean(firstPage.headerGarbled);
+  for (const rawLine of sourceLines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    rawLinesForDate.push(trimmed);
+    if (hasGarbledOrReversedArabic(trimmed)) {
       skippedGarbled = true;
       continue;
     }
+    const line = normalizeDigitsAndSpaces(trimmed);
+    if (!line) continue;
     if (looksLikeTableHeader(line)) break;
-    preHeader.push(line);
+    cleanLines.push(line);
   }
-  return { lines: preHeader, skippedGarbled };
+  return { cleanLines, rawLinesForDate, skippedGarbled };
 }
 
 function pickLayer1Supplier(lines: string[]): ResolvedSupplier {
@@ -74,6 +90,15 @@ function resolveSupplierLayers(
   pdfInfoResult: { supplier: string | null; issuedAt: Date | null },
   filenameResult: { supplier: string | null; issuedAt: Date | null },
 ): ResolvedSupplier {
+  if (options.matchedSupplierName && options.matchedSupplierSource) {
+    const confidence = options.matchedSupplierSource === 'header-fingerprint' ? 0.97 : 0.92;
+    return {
+      name: options.matchedSupplierName,
+      confidence,
+      source: options.matchedSupplierSource,
+      rejectedTitleCandidate: null,
+    };
+  }
   const layer1 = pickLayer1Supplier(topLines);
   if (layer1.name) return layer1;
   if (options.headerSupplierOverride) {
@@ -93,14 +118,16 @@ function resolveSupplierLayers(
 }
 
 function resolveIssueDateLayers(
-  topLines: string[],
+  rawLinesForDate: string[],
   pages: RawExtractedPage[],
   options: ExtractMetadataOptions,
   pdfInfoResult: { supplier: string | null; issuedAt: Date | null },
   filenameResult: { supplier: string | null; issuedAt: Date | null },
 ): ResolvedDate {
-  const layer1 = parseIssueDateFromText(topLines.join('\n'));
-  if (layer1) return { issuedAt: layer1, confidence: 0.95, source: 'first-page-text' };
+  for (const rawLine of rawLinesForDate) {
+    const parsed = parseIssueDateFromText(rawLine);
+    if (parsed) return { issuedAt: parsed, confidence: 0.95, source: 'first-page-text' };
+  }
   if (options.headerIssuedAtOverride) {
     const layer2 = parseIssueDateFromText(options.headerIssuedAtOverride);
     if (layer2) return { issuedAt: layer2, confidence: options.headerMetadataConfidence ?? 0.85, source: 'header-image-ocr' };
@@ -116,8 +143,12 @@ function buildSupplierWarning(
   supplier: ResolvedSupplier,
   date: ResolvedDate,
   headerImageDetected: boolean,
+  headerGarbled: boolean,
 ): string | null {
   if (supplier.name === null) {
+    if (headerGarbled && !headerImageDetected) {
+      return 'ترويسة الصفحة الأولى مشفّرة برموز غير مقروءة (PUA) — يحتاج الملف قراءة OCR للترويسة أو تأكيد الأدمن لاسم المورد.';
+    }
     if (headerImageDetected && supplier.rejectedTitleCandidate) {
       return `تم رفض العنوان العام "${supplier.rejectedTitleCandidate}" — يوجد شعار/صورة في ترويسة الصفحة الأولى تحتاج مراجعة الأدمن أو OCR لتحديد اسم المورد.`;
     }
@@ -135,33 +166,59 @@ function buildSupplierWarning(
   return null;
 }
 
+function collectHeaderPhones(firstPage: RawExtractedPage | undefined, explicit?: string[]): string[] {
+  const pool = new Set<string>(explicit ?? firstPage?.headerPhones ?? []);
+  if (firstPage) {
+    const joined = [...firstPage.lines.slice(0, 14), ...(firstPage.footerLines ?? [])].join('\n');
+    for (const phone of extractLibyanPhonesFromText(joined)) pool.add(phone);
+  }
+  return [...pool];
+}
+
+function buildMissingFirstPageMetadata(
+  options: ExtractMetadataOptions,
+  headerImageDetected: boolean,
+  headerFingerprint: string | null,
+  headerPhones: string[],
+): FirstPageMetadata {
+  const pdfInfoResult = extractFromPdfInfo(options.pdfInfo);
+  const filenameResult = extractFromFilenameFallback(options.filename);
+  const supplier = resolveSupplierLayers([], options, pdfInfoResult, filenameResult);
+  const date = resolveIssueDateLayers([], [], options, pdfInfoResult, filenameResult);
+  return {
+    rawSupplierName: supplier.name,
+    issuedAt: date.issuedAt,
+    firstPageMetadataIncomplete: supplier.name === null || date.issuedAt === null || supplier.source === 'filename-fallback',
+    supplierConfidence: supplier.confidence,
+    supplierSource: supplier.source,
+    issuedAtConfidence: date.confidence,
+    issuedAtSource: date.source,
+    supplierWarning: supplier.name ? null : 'لم تتوفر طبقة نص مقروءة للصفحة الأولى — يرجى مراجعة البيانات أو تشغيل OCR.',
+    headerImageDetected,
+    headerGarbled: Boolean(options.headerGarbled),
+    headerFingerprint,
+    headerPhones,
+    rejectedTitleCandidate: supplier.rejectedTitleCandidate,
+  };
+}
+
 export function extractFirstPageMetadata(
   pages: RawExtractedPage[],
   options: ExtractMetadataOptions = {},
 ): FirstPageMetadata {
   const firstPage = pages[0];
-  if (!firstPage) {
-    return {
-      rawSupplierName: null,
-      issuedAt: null,
-      firstPageMetadataIncomplete: true,
-      supplierConfidence: 0,
-      supplierSource: null,
-      issuedAtConfidence: 0,
-      issuedAtSource: null,
-      supplierWarning: 'الملف فارغ أو لا يحتوي على صفحات.',
-      headerImageDetected: false,
-      rejectedTitleCandidate: null,
-    };
-  }
-  const { lines: topLines, skippedGarbled } = collectPreHeaderLines(firstPage);
+  const headerFingerprint = options.headerFingerprint ?? firstPage?.headerFingerprint ?? null;
+  const headerPhones = collectHeaderPhones(firstPage, options.headerPhones);
+  const headerImageDetected = Boolean(options.hasHeaderImage ?? firstPage?.hasHeaderImage);
+  if (!firstPage) return buildMissingFirstPageMetadata(options, headerImageDetected, headerFingerprint, headerPhones);
+  const { cleanLines, rawLinesForDate, skippedGarbled } = collectPreHeaderLines(firstPage);
+  const headerGarbled = Boolean(options.headerGarbled ?? firstPage.headerGarbled ?? skippedGarbled);
   const pdfInfoResult = extractFromPdfInfo(options.pdfInfo);
   const filenameResult = extractFromFilenameFallback(options.filename);
-  const supplier = resolveSupplierLayers(topLines, options, pdfInfoResult, filenameResult);
-  const date = resolveIssueDateLayers(topLines, pages, options, pdfInfoResult, filenameResult);
-  const headerImageDetected = Boolean(firstPage.hasHeaderImage);
+  const supplier = resolveSupplierLayers(cleanLines, options, pdfInfoResult, filenameResult);
+  const date = resolveIssueDateLayers(rawLinesForDate, pages, options, pdfInfoResult, filenameResult);
   const hasLowConfidenceFallback = supplier.source === 'filename-fallback' || date.source === 'filename-fallback';
-  const garbledUnresolved = skippedGarbled && (supplier.name === null || supplier.source === 'filename-fallback');
+  const garbledUnresolved = headerGarbled && (supplier.name === null || supplier.source === 'filename-fallback');
   return {
     rawSupplierName: supplier.name,
     issuedAt: date.issuedAt,
@@ -170,8 +227,11 @@ export function extractFirstPageMetadata(
     supplierSource: supplier.source,
     issuedAtConfidence: date.confidence,
     issuedAtSource: date.source,
-    supplierWarning: buildSupplierWarning(supplier, date, headerImageDetected),
+    supplierWarning: buildSupplierWarning(supplier, date, headerImageDetected, headerGarbled),
     headerImageDetected,
+    headerGarbled,
+    headerFingerprint,
+    headerPhones,
     rejectedTitleCandidate: supplier.rejectedTitleCandidate,
   };
 }

@@ -55,24 +55,27 @@ function seedRetentionScenario(now: Date) {
   const freshDate = new Date(now.getTime() - 10 * 24 * 60 * 60 * 1000);
 
   globalThis.__wafarSuppliers?.set(supId, {
-    id: supId, name: 'المتحدة', mergedIntoId: null, createdAt: oldDate, updatedAt: oldDate,
+    id: supId, name: 'المتحدة', mergedIntoId: null, headerFingerprints: [], phones: [], createdAt: oldDate, updatedAt: oldDate,
   });
   globalThis.__wafarCatalogs?.set(expiredId, {
     id: expiredId, userId: 'merchant-r13', supplierId: supId, supplierName: 'المتحدة', partsCount: 1,
     status: 'completed', fileHash: 'hash-old-91', storedBytes: 'old-key', originalFilename: 'old.xlsx',
     fileSizeBytes: 1024, fileType: 'Excel', issuedAt: oldDate, firstPageMetadataIncomplete: false,
+    headerFingerprint: null, headerPhones: [], supplierSource: null, issuedAtSource: null, supplierWarning: null,
     uploadedAt: oldDate, processingError: null, deletedAt: null, createdAt: oldDate, updatedAt: oldDate,
   });
   globalThis.__wafarCatalogs?.set(freshId, {
     id: freshId, userId: 'merchant-r13', supplierId: supId, supplierName: 'المتحدة', partsCount: 1,
     status: 'completed', fileHash: 'hash-fresh-10', storedBytes: 'fresh-key', originalFilename: 'fresh.xlsx',
     fileSizeBytes: 1024, fileType: 'Excel', issuedAt: freshDate, firstPageMetadataIncomplete: false,
+    headerFingerprint: null, headerPhones: [], supplierSource: null, issuedAtSource: null, supplierWarning: null,
     uploadedAt: freshDate, processingError: null, deletedAt: null, createdAt: freshDate, updatedAt: freshDate,
   });
   globalThis.__wafarCatalogs?.set(manualId, {
     id: manualId, userId: 'admin-1', supplierId: supId, supplierName: 'المتحدة', partsCount: 0,
     status: 'completed', fileHash: 'manual-admin-catalog', storedBytes: 'manual://admin', originalFilename: 'يدوي',
     fileSizeBytes: 0, fileType: 'Excel', issuedAt: null, firstPageMetadataIncomplete: false,
+    headerFingerprint: null, headerPhones: [], supplierSource: null, issuedAtSource: null, supplierWarning: null,
     uploadedAt: oldDate, processingError: null, deletedAt: null, createdAt: oldDate, updatedAt: oldDate,
   });
   globalThis.__wafarParts?.set(expiredPartId, {

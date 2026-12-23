@@ -13,10 +13,18 @@ const PRESENTATION_LIGATURE_MAP: Record<string, string> = {
   '\ufef9': 'لإ', '\ufefa': 'لإ', '\ufefb': 'لا', '\ufefc': 'لا',
 };
 
+const CONTROL_CHAR_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g;
+const CONTROL_OR_PUA_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ue000-\uf8ff\ufffd]/;
+
+export function hasControlOrPuaChars(value: string): boolean {
+  return CONTROL_OR_PUA_RE.test(value);
+}
+
 export function normalizeArabicUnicode(value: string): string {
   const mappedLigatures = value.replace(/[\ufef5-\ufefc]/g, (ch) => PRESENTATION_LIGATURE_MAP[ch] ?? ch);
   const compat = mappedLigatures.normalize('NFKC');
   return compat
+    .replace(CONTROL_CHAR_RE, '')
     .replace(/\u0640/g, '')
     .replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
     .replace(/\u00a0/g, ' ');
@@ -97,4 +105,20 @@ export function assessPageTextQuality(rawText: string): TextQualityAssessment {
     validRatio >= TEXT_QUALITY_THRESHOLD.MIN_VALID_RATIO &&
     !hasBrokenNonAsciiFont;
   return { isAcceptable, totalChars, validChars, garbageRatio, validRatio, garbledNonAsciiRatio };
+}
+
+export function hasGarbledHeaderLines(rawLines: string[]): boolean {
+  const topLines = rawLines.slice(0, 8);
+  let garbledChars = 0;
+  let totalNonSpace = 0;
+  for (const line of topLines) {
+    if (CONTROL_OR_PUA_RE.test(line)) return true;
+    for (let i = 0; i < line.length; i += 1) {
+      const code = line.charCodeAt(i);
+      if (code <= 0x20) continue;
+      totalNonSpace += 1;
+      if (isGarbledNonAsciiChar(code)) garbledChars += 1;
+    }
+  }
+  return totalNonSpace > 0 && garbledChars / totalNonSpace >= 0.08;
 }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { uploadCatalog } from '../../../../modules/catalogs/index';
+import { kickCatalogQueue, uploadCatalog } from '../../../../modules/catalogs/index';
 import { LIMITS } from '../../../../shared/constants';
 import type { UploadCatalogSuccess, UploadDuplicateErrorResponse } from '../../../../shared/contracts/index';
 import { createApiError } from '../../../../shared/errors';
@@ -48,6 +48,7 @@ export async function POST(req: NextRequest) {
     }
     return jsonErr(result.error);
   }
+  kickCatalogQueue();
   const data: UploadCatalogSuccess = {
     catalog: toCatalogItemDto(result.catalog),
     quota: result.quota,

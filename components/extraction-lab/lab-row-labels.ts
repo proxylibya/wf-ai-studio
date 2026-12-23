@@ -24,15 +24,18 @@ export const LAB_FILTERS: Array<{ key: LabRowFilter; label: string }> = [
 export const FLAG_LABELS: Record<ExtractionFlagCode, string> = {
   MERGED_MULTILINE: 'سطور مدموجة',
   OEM_EXTRACTED_FROM_NAME: 'OEM مفكوك',
+  INVALID_OEM_SPEC: 'مواصفة ليست OEM',
   MODEL_EXTRACTED_FROM_NAME: 'موديل مفكوك',
   TECHNICAL_NOTES_EXTRACTED: 'ملاحظات تقنية',
   MISSING_ITEM_NUMBER: 'ناقص رقم صنف',
   MISSING_OEM: 'ناقص OEM',
   MISSING_CAR_MODEL: 'ناقص موديل',
   MISSING_PRICE: 'ناقص سعر',
+  SUSPICIOUS_ZERO_OR_DUMMY_PRICE: 'سعر صفري/وهمي للمراجعة',
   PRICE_RATIO_ANOMALY: 'شذوذ نسبة السعر',
   FOREIGN_CURRENCY: 'عملة أجنبية',
   SUPPLIER_HEADER_IMAGE_ONLY: 'مورد بصورة',
+  SUPPLIER_HEADER_PUA_GARBLED: 'ترويسة مشفرة',
   SUPPLIER_TITLE_REJECTED: 'تم رفض عنوان',
   LOW_CONFIDENCE: 'ثقة منخفضة',
 };
@@ -40,6 +43,8 @@ export const FLAG_LABELS: Record<ExtractionFlagCode, string> = {
 const HARD_FLAGS = new Set<ExtractionFlagCode>([
   'MISSING_ITEM_NUMBER',
   'MISSING_PRICE',
+  'INVALID_OEM_SPEC',
+  'SUSPICIOUS_ZERO_OR_DUMMY_PRICE',
   'PRICE_RATIO_ANOMALY',
   'FOREIGN_CURRENCY',
   'LOW_CONFIDENCE',

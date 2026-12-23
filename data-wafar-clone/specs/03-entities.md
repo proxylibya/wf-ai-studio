@@ -34,6 +34,8 @@
 | `id` | |
 | `name` | كما طُبع بعد `normalizeSupplierName` — التطبيع يوحّد المقارنة ولا يدمج موردين (الدمج للأدمن وحده) |
 | `mergedIntoId` | اختياري: عند دمج إداري |
+| `headerFingerprints` | قائمة بصمات `SHA-256` اختيارية لترويسات/بانرات المورد المعتمدة (الطبقة 0) |
+| `phones` | قائمة أرقام هواتف ليبية مطبّعة اختيارية للمطابقة التلقائية من الصفحة الأولى |
 
 ## Catalog (catalogs)
 | حقل | ملاحظات |
@@ -47,6 +49,10 @@
 | `originalFilename`, `fileSizeBytes`, `fileType` | Excel \| PDF \| Word |
 | `issuedAt` | تاريخ الإصدار من أول صفحة |
 | `firstPageMetadataIncomplete` | **راية** لا حالة |
+| `headerFingerprint` | بصمة `SHA-256` اختيارية لنطاق ترويسة الصفحة الأولى لربط الطبقة 0 |
+| `headerPhones` | أرقام الهواتف النصية المكتشفة في ترويسة الصفحة الأولى (اختياري) |
+| `supplierSource` / `issuedAtSource` | مصدر استخلاص المورد أو تاريخ الإصدار (`MetadataSource`، اختياري) |
+| `supplierWarning` | رسالة تحذير عربية عند نقص أو انخفاض ثقة بيانات الصفحة الأولى (اختياري) |
 | `uploadedAt` | مرجع الاحتفاظ 90 يومًا والحصة الشهرية |
 | `processingError` | نص عند `failed` |
 | `deletedAt` | حذف منطقي (للمالك أو الأدمن)؛ يسحب قطعه وتكراره من الفهرسة |

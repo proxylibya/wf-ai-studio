@@ -1,7 +1,7 @@
 import type { ExtractionFlagCode, LabRowDto } from '../../../shared/contracts/index';
 import { parsePositiveLibyanPrice } from '../../../shared/price-parser';
 import { extractLibyanCarAndNotes } from './libyan-car-catalog';
-import { extractOemFromText } from './oem-extractor';
+import { extractOemFromText, isValidExplicitOem } from './oem-extractor';
 import { normalizeDigitsAndSpaces } from './text-quality';
 import type { NormalizedColumnRow, RawPriceCandidate } from './types';
 
@@ -26,12 +26,15 @@ function extractInlineType(text: string): string {
   return [...new Set(parts)].join(' ');
 }
 
+const ZERO_OR_DUMMY_PRICE_RE = /^(?:0+(?:[.,]0+)?|1(?:[.,]0+)?)(?:\s*(?:د\.?\s*ل|دينار|lyd))?$/i;
+
 interface ParsedPriceBundle {
   primary: string | null;
   secondaryAmount: string | null;
   secondaryLabel: string | null;
   hasForeignCurrency: boolean;
   hasRatioAnomaly: boolean;
+  hasZeroOrDummyPrice: boolean;
 }
 
 function parseSinglePrice(rawValue: string): { amount: number | null; foreign: boolean } {
@@ -41,13 +44,16 @@ function parseSinglePrice(rawValue: string): { amount: number | null; foreign: b
 function analyzePrices(candidates: RawPriceCandidate[]): ParsedPriceBundle {
   const parsed: Array<{ amount: number; label: string | null }> = [];
   let hasForeignCurrency = false;
+  let hasZeroOrDummyPrice = false;
   for (const c of candidates) {
-    const res = parseSinglePrice(c.rawValue);
+    const cleaned = normalizeDigitsAndSpaces(c.rawValue);
+    if (ZERO_OR_DUMMY_PRICE_RE.test(cleaned)) hasZeroOrDummyPrice = true;
+    const res = parseSinglePrice(cleaned);
     if (res.foreign) hasForeignCurrency = true;
     if (res.amount !== null) parsed.push({ amount: res.amount, label: c.label });
   }
   if (parsed.length === 0) {
-    return { primary: null, secondaryAmount: null, secondaryLabel: null, hasForeignCurrency, hasRatioAnomaly: false };
+    return { primary: null, secondaryAmount: null, secondaryLabel: null, hasForeignCurrency, hasRatioAnomaly: false, hasZeroOrDummyPrice };
   }
   const cashIdx = parsed.findIndex((p) => p.label !== null && /(?:نقدي|cash)/i.test(p.label));
   const primaryIdx = cashIdx >= 0 ? cashIdx : 0;
@@ -64,6 +70,7 @@ function analyzePrices(candidates: RawPriceCandidate[]): ParsedPriceBundle {
     secondaryLabel: secondary?.label ? secondary.label.trim() : (secondary ? 'السعر الثاني' : null),
     hasForeignCurrency,
     hasRatioAnomaly,
+    hasZeroOrDummyPrice,
   };
 }
 
@@ -92,6 +99,7 @@ function computeConfidence(row: {
 function collectFlags(input: {
   mergedLineCount: number;
   oemFromName: boolean;
+  hasInvalidOemSpec: boolean;
   modelFromName: boolean;
   technicalNotes: string;
   itemNumber: string;
@@ -100,17 +108,20 @@ function collectFlags(input: {
   pricePrimary: string | null;
   hasRatioAnomaly: boolean;
   hasForeignCurrency: boolean;
+  hasZeroOrDummyPrice: boolean;
   confidence: number;
 }): ExtractionFlagCode[] {
   const flags: ExtractionFlagCode[] = [];
   if (input.mergedLineCount > 1) flags.push('MERGED_MULTILINE');
   if (input.oemFromName) flags.push('OEM_EXTRACTED_FROM_NAME');
+  if (input.hasInvalidOemSpec) flags.push('INVALID_OEM_SPEC');
   if (input.modelFromName) flags.push('MODEL_EXTRACTED_FROM_NAME');
   if (input.technicalNotes) flags.push('TECHNICAL_NOTES_EXTRACTED');
   if (!input.itemNumber) flags.push('MISSING_ITEM_NUMBER');
   if (!input.originalNumber) flags.push('MISSING_OEM');
   if (!input.carModel) flags.push('MISSING_CAR_MODEL');
   if (!input.pricePrimary) flags.push('MISSING_PRICE');
+  if (input.hasZeroOrDummyPrice) flags.push('SUSPICIOUS_ZERO_OR_DUMMY_PRICE');
   if (input.hasRatioAnomaly) flags.push('PRICE_RATIO_ANOMALY');
   if (input.hasForeignCurrency) flags.push('FOREIGN_CURRENCY');
   if (input.confidence < 0.65) flags.push('LOW_CONFIDENCE');
@@ -124,7 +135,9 @@ function stripOuterQuotes(raw: string): string {
 function evaluateRowFields(row: NormalizedColumnRow) {
   const rawItemName = normalizeDigitsAndSpaces(row.itemName);
   const explicitOem = stripOuterQuotes(row.originalNumber);
-  const oemRes = explicitOem
+  const explicitOemValid = explicitOem.length > 0 && isValidExplicitOem(explicitOem);
+  const hasInvalidOemSpec = explicitOem.length > 0 && !explicitOemValid;
+  const oemRes = explicitOemValid
     ? { originalNumber: explicitOem, secondaryCodes: [], remainingText: rawItemName }
     : extractOemFromText(rawItemName);
   const carRes = extractLibyanCarAndNotes(rawItemName);
@@ -138,7 +151,8 @@ function evaluateRowFields(row: NormalizedColumnRow) {
     rawItemName,
     itemNumber: stripOuterQuotes(row.itemNumber),
     oem: oemRes.originalNumber,
-    oemFromName: !explicitOem && oemRes.originalNumber.length > 0,
+    oemFromName: !explicitOemValid && oemRes.originalNumber.length > 0,
+    hasInvalidOemSpec,
     carModel,
     modelFromName: !explicitModel && carRes.carModel.length > 0,
     technicalNotes: carRes.technicalNotes,
@@ -161,6 +175,7 @@ function buildRowScore(row: NormalizedColumnRow, f: ReturnType<typeof evaluateRo
   const flags = collectFlags({
     mergedLineCount,
     oemFromName: f.oemFromName,
+    hasInvalidOemSpec: f.hasInvalidOemSpec,
     modelFromName: f.modelFromName,
     technicalNotes: f.technicalNotes,
     itemNumber: f.itemNumber,
@@ -169,6 +184,7 @@ function buildRowScore(row: NormalizedColumnRow, f: ReturnType<typeof evaluateRo
     pricePrimary: f.prices.primary,
     hasRatioAnomaly: f.prices.hasRatioAnomaly,
     hasForeignCurrency: f.prices.hasForeignCurrency,
+    hasZeroOrDummyPrice: f.prices.hasZeroOrDummyPrice,
     confidence,
   });
   return { confidence, flags };

@@ -9,7 +9,9 @@ export {
   adminMergeSuppliers,
   countSuppliers,
   getSupplierNames,
+  linkSupplierIdentitySignals,
   listActiveSupplierOptions,
+  matchSupplierByFingerprintOrPhones,
   upsertSupplierByName,
 } from './service/supplier-service';
 

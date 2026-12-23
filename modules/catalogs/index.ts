@@ -52,4 +52,9 @@ export {
   type PurgeExpiredCatalogsResult,
 } from './service/retention-service';
 
+export {
+  getInProcessQueueActiveWorkers,
+  kickCatalogQueue,
+} from './service/queue-runner';
+
 export const CATALOGS_MODULE_READY = true;

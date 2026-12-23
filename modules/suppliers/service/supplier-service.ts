@@ -16,6 +16,27 @@ export async function upsertSupplierByName(
   return repo.findOrCreateByName(normalized);
 }
 
+export async function matchSupplierByFingerprintOrPhones(
+  input: { headerFingerprint?: string | null | undefined; headerPhones?: string[] | undefined },
+  repo: SupplierRepository = new SupplierRepository(),
+): Promise<{ supplier: SupplierRecord; source: 'header-fingerprint' | 'phone-match' } | null> {
+  if (!input.headerFingerprint && (!input.headerPhones || input.headerPhones.length === 0)) {
+    return null;
+  }
+  return repo.findByIdentitySignals(input);
+}
+
+export async function linkSupplierIdentitySignals(
+  supplierId: string,
+  input: { headerFingerprint?: string | null | undefined; headerPhones?: string[] | undefined },
+  repo: SupplierRepository = new SupplierRepository(),
+): Promise<SupplierRecord | null> {
+  if (!input.headerFingerprint && (!input.headerPhones || input.headerPhones.length === 0)) {
+    return null;
+  }
+  return repo.linkIdentitySignals(supplierId, input);
+}
+
 export async function getSupplierNames(
   ids: string[],
   repo: SupplierRepository = new SupplierRepository(),

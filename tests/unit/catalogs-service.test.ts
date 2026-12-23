@@ -19,6 +19,11 @@ const state = vi.hoisted(() => ({
     fileType: 'Excel' | 'PDF' | 'Word';
     issuedAt: Date | null;
     firstPageMetadataIncomplete: boolean;
+    headerFingerprint: string | null;
+    headerPhones: string[];
+    supplierSource: null;
+    issuedAtSource: null;
+    supplierWarning: string | null;
     uploadedAt: Date;
     processingError: string | null;
     deletedAt: Date | null;
@@ -136,6 +141,7 @@ function attachWriteSpies(repo: CatalogRepository) {
       status: 'uploaded' as const, fileHash: input.fileHash, storedBytes: input.storedBytes,
       originalFilename: input.originalFilename, fileSizeBytes: input.fileSizeBytes,
       fileType: input.fileType, issuedAt: null, firstPageMetadataIncomplete: false,
+      headerFingerprint: null, headerPhones: [], supplierSource: null, issuedAtSource: null, supplierWarning: null,
       uploadedAt: now, processingError: null, deletedAt: null, createdAt: now, updatedAt: now,
     };
     const task = { id: `task-${state.tasks.size + 1}`, catalogId: id, status: 'pending' as const, createdAt: now, updatedAt: now };

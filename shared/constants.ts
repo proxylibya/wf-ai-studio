@@ -52,6 +52,8 @@ export const TEXT_QUALITY_THRESHOLD = {
 } as const;
 
 export const METADATA_SOURCES = [
+  'header-fingerprint',
+  'phone-match',
   'first-page-text',
   'header-image-ocr',
   'footer-scan',
@@ -60,6 +62,17 @@ export const METADATA_SOURCES = [
   'manual-override',
 ] as const;
 export type MetadataSource = (typeof METADATA_SOURCES)[number];
+
+export const METADATA_SOURCE_LABELS: Record<MetadataSource, string> = {
+  'header-fingerprint': 'بصمة بانر الترويسة',
+  'phone-match': 'مطابقة هاتف المورد',
+  'first-page-text': 'نص الصفحة الأولى',
+  'header-image-ocr': 'قراءة صورة الترويسة',
+  'footer-scan': 'مسح التذييل المتكرر',
+  'pdf-info': 'بيانات الملف الوصفية',
+  'filename-fallback': 'اقتراح من اسم الملف',
+  'manual-override': 'تعديل يدوي',
+};
 
 export const EXTRACTION_LIMITS = {
   MAX_PAGES: 1000,

@@ -146,7 +146,12 @@ describe('P2 6-layer metadata validation and admin override', () => {
     expect(metaLayer2.supplierSource).toBe('header-image-ocr');
     expect(metaLayer2.issuedAt?.toISOString().slice(0, 10)).toBe('2026-06-25');
     expect(metaLayer2.firstPageMetadataIncomplete).toBe(false);
-    const metaLayer5 = extractFirstPageMetadata([{ pageNumber: 1, lines: ['رقم الصنف | اسم الصنف | نقدي'], rows: [], usedOcr: false }], { filename: 'Z-PRO_25-6-2026_06d83544.pdf' });
+    const metaBareBrand = extractFirstPageMetadata([{ pageNumber: 1, lines: ['رقم الصنف | اسم الصنف | نقدي'], rows: [], usedOcr: false }], { filename: 'Z-PRO_25-6-2026_06d83544.pdf' });
+    expect(metaBareBrand.rawSupplierName).toBeNull();
+    expect(metaBareBrand.supplierSource).toBeNull();
+    expect(metaBareBrand.issuedAtSource).toBe('filename-fallback');
+    expect(metaBareBrand.firstPageMetadataIncomplete).toBe(true);
+    const metaLayer5 = extractFirstPageMetadata([{ pageNumber: 1, lines: ['رقم الصنف | اسم الصنف | نقدي'], rows: [], usedOcr: false }], { filename: 'كشف_اسعار_شركة_البراري_25_06_2026.pdf' });
     expect(metaLayer5.supplierSource).toBe('filename-fallback');
     expect(metaLayer5.issuedAtSource).toBe('filename-fallback');
     expect(metaLayer5.firstPageMetadataIncomplete).toBe(true);

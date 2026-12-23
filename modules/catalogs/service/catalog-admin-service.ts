@@ -12,7 +12,12 @@ import {
   saveExtractedParts,
 } from '../../parts/index';
 import { indexCatalog, unindexCatalog } from '../../search/index';
-import { getSupplierNames, upsertSupplierByName } from '../../suppliers/index';
+import {
+  getSupplierNames,
+  linkSupplierIdentitySignals,
+  matchSupplierByFingerprintOrPhones,
+  upsertSupplierByName,
+} from '../../suppliers/index';
 import { getUserNamesAndPhones } from '../../users/index';
 import type {
   AdminCatalogItemDto,
@@ -66,6 +71,9 @@ function mapAdminCatalogRow(
     supplierName: item.supplierId ? (suppliersMap.get(item.supplierId) ?? null) : null,
     issuedAt: item.issuedAt ? item.issuedAt.toISOString().slice(0, 10) : null,
     firstPageMetadataIncomplete: item.firstPageMetadataIncomplete,
+    supplierSource: item.supplierSource,
+    issuedAtSource: item.issuedAtSource,
+    supplierWarning: item.supplierWarning,
     originalFilename: item.originalFilename,
     fileType: item.fileType,
     fileSizeBytes: item.fileSizeBytes,
@@ -143,6 +151,38 @@ export async function adminReprocessCatalog(
   return runSafeReprocessExtraction(before, bytes, deps, new CatalogAdminRepository());
 }
 
+async function runReprocessExtractAndMeta(
+  before: CatalogRecord,
+  bytes: Uint8Array,
+  deps: CatalogServiceDeps,
+) {
+  const preLayer0 = await matchSupplierByFingerprintOrPhones({
+    headerFingerprint: before.headerFingerprint,
+    headerPhones: before.headerPhones,
+  });
+  const extracted = await extractParts({
+    fileType: before.fileType,
+    filename: before.originalFilename,
+    bytes,
+    ...(preLayer0 ? { matchedSupplierName: preLayer0.supplier.name, matchedSupplierSource: preLayer0.source } : {}),
+    ...(deps.extraction?.ocrRunner ? { ocrRunner: deps.extraction.ocrRunner } : {}),
+    ...(deps.extraction?.headerMetadataOcrRunner ? { headerMetadataOcrRunner: deps.extraction.headerMetadataOcrRunner } : {}),
+    ...(deps.extraction?.legacyConverter ? { legacyConverter: deps.extraction.legacyConverter } : {}),
+  });
+  const postLayer0 = preLayer0 ?? await matchSupplierByFingerprintOrPhones({
+    headerFingerprint: extracted.headerFingerprint,
+    headerPhones: extracted.headerPhones,
+  });
+  const meta = extractFirstPageMetadata(extracted.pages, {
+    ...extracted,
+    matchedSupplierName: postLayer0?.supplier.name ?? null,
+    matchedSupplierSource: postLayer0?.source ?? null,
+  });
+  const rawName = meta.rawSupplierName?.trim() ?? '';
+  const supplier = postLayer0?.supplier ?? (rawName.length >= 2 && rawName !== 'مورد غير محدد' ? await upsertSupplierByName(rawName) : null);
+  return { extracted, meta, supplier };
+}
+
 async function runSafeReprocessExtraction(
   before: CatalogRecord,
   bytes: Uint8Array,
@@ -151,28 +191,22 @@ async function runSafeReprocessExtraction(
 ): Promise<CatalogActionResult<ReprocessCatalogOutcome>> {
   try {
     const previousPartIds = await listPartIdsByCatalog(before.id);
-    const extracted = await extractParts({
-      fileType: before.fileType,
-      filename: before.originalFilename,
-      bytes,
-      ...(deps.extraction?.ocrRunner ? { ocrRunner: deps.extraction.ocrRunner } : {}),
-      ...(deps.extraction?.headerMetadataOcrRunner ? { headerMetadataOcrRunner: deps.extraction.headerMetadataOcrRunner } : {}),
-      ...(deps.extraction?.legacyConverter ? { legacyConverter: deps.extraction.legacyConverter } : {}),
-    });
-    const meta = extractFirstPageMetadata(extracted.pages, extracted);
-    const supplier = await upsertSupplierByName(meta.rawSupplierName ?? 'مورد غير محدد');
-    if (!supplier) return { ok: false, error: createApiError('INTERNAL_ERROR', 'تعذر تحديد سجل المورد لربط القطع') };
+    const { extracted, meta, supplier } = await runReprocessExtractAndMeta(before, bytes, deps);
     const uniqueRows = deduplicateRows(before.id, normalizeColumns(extracted.pages));
     if (uniqueRows.length === 0) {
       return { ok: false, error: createApiError('VALIDATION_ERROR', 'لم ينتج الاستخراج الجديد أي صفوف صالحة؛ بقيت البيانات السابقة كما هي') };
     }
-    const disentangledRows = disentangleForPersistence(uniqueRows);
-    const savedCount = await saveExtractedParts(before.id, supplier.id, disentangledRows);
+    const savedCount = await saveExtractedParts(before.id, supplier?.id ?? null, disentangleForPersistence(uniqueRows));
     await indexCatalog(before.id);
     const after = await adminRepo.updateAfterReprocess(before.id, {
-      supplierId: meta.rawSupplierName ? supplier.id : null,
+      supplierId: supplier?.id ?? null,
       issuedAt: meta.issuedAt,
       firstPageMetadataIncomplete: meta.firstPageMetadataIncomplete,
+      headerFingerprint: meta.headerFingerprint ?? null,
+      headerPhones: meta.headerPhones ?? [],
+      supplierSource: meta.supplierSource ?? null,
+      issuedAtSource: meta.issuedAtSource ?? null,
+      supplierWarning: meta.supplierWarning ?? null,
     });
     return { ok: true, data: { before, after: after ?? before, savedCount, previousPartIds } };
   } catch (err: unknown) {
@@ -200,8 +234,15 @@ export async function adminUpdateCatalogMetadata(
     supplierId: supplier.id,
     issuedAt: nextIssuedAt,
     firstPageMetadataIncomplete: nextIssuedAt === null,
+    supplierSource: 'manual-override',
+    issuedAtSource: payload.issuedAt !== undefined ? 'manual-override' : before.issuedAtSource,
+    supplierWarning: null,
   });
   if (!after) return { ok: false, error: createApiError('NOT_FOUND', 'الملف غير موجود') };
+  await linkSupplierIdentitySignals(supplier.id, {
+    headerFingerprint: before.headerFingerprint,
+    headerPhones: before.headerPhones,
+  });
   await reassignCatalogPartsSupplier(catalogId, supplier.id);
   await indexCatalog(catalogId);
   return { ok: true, data: { before, after, supplierName: supplier.name } };

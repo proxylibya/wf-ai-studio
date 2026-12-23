@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CATALOG_STATUSES } from '../constants';
+import { CATALOG_STATUSES, METADATA_SOURCES } from '../constants';
 import { ApiErrorSchema } from '../errors';
 
 export const CatalogFileTypeSchema = z.enum(['Excel', 'PDF', 'Word']);
@@ -25,6 +25,9 @@ const CatalogItemSchema = z.object({
   partsCount: z.number().int().nonnegative(),
   issuedAt: z.string().nullable(),
   firstPageMetadataIncomplete: z.boolean(),
+  supplierSource: z.enum(METADATA_SOURCES).nullable(),
+  issuedAtSource: z.enum(METADATA_SOURCES).nullable(),
+  supplierWarning: z.string().nullable(),
   uploadedAt: z.string(),
   processingError: z.string().nullable(),
 });

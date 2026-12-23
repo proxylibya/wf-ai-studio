@@ -24,7 +24,10 @@ export interface HeaderMatch {
 const NON_PRICE_PREFIX_RE = /(?:رقم|رمز|كود|تسلسل|متسلسل|\bno\.?\b|\bcode\b|\bnum\b|\boem\b)/i;
 
 const EXACT_RULES: Array<{ bucket: TargetBucket; patterns: RegExp[] }> = [
-  { bucket: 'ignore', patterns: [/^م$/i, /^no\.?$/i, /^#$/, /^رقم\s*متسلسل$/] },
+  {
+    bucket: 'ignore',
+    patterns: [/^م$/i, /^no\.?$/i, /^#$/, /^رقم\s*متسلسل$/, /^الوحده$/, /^الكميه$/, /^العبوه$/, /^ملاحظات$/],
+  },
   {
     bucket: 'compoundTypeCountry',
     patterns: [/الشركه\s*[/\\]\s*البلد/, /النوع\s*[/\\]\s*البلد/, /الشركة\s*[/\\]\s*البلد/],
@@ -105,8 +108,16 @@ const EXACT_RULES: Array<{ bucket: TargetBucket; patterns: RegExp[] }> = [
 function normalizeHeaderKey(rawCell: string): string {
   return normalizeArabicSearchKey(rawCell)
     .replace(/\u0640/g, '')
-    .replace(/\bاال/g, 'ال')
     .replace(/االصل/g, 'الاصل')
+    .replace(/االص\s+ل/g, 'الاصل')
+    .replace(/اال/g, 'ال')
+    .replace(/الش\s+ك[ةه]|الش\s+رك[ةه]/g, 'الشركه')
+    .replace(/الص\s+نف/g, 'الصنف')
+    .replace(/الرق\s+م/g, 'الرقم')
+    .replace(/الس\s+عر/g, 'السعر')
+    .replace(/التج\s+اري/g, 'التجاري')
+    .replace(/الم\s+اد[ةه]/g, 'الماده')
+    .replace(/البي\s+ان/g, 'البيان')
     .replace(/\s+/g, ' ')
     .trim();
 }

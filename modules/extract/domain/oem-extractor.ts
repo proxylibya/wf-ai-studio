@@ -22,8 +22,9 @@ const EXCLUDED_TOKENS = new Set([
 ]);
 
 const YEAR_RE = /^(?:19[89]\d|20[0-3]\d)$/;
-const DECIMAL_SPEC_RE = /^\d+\.\d+$/;
+const DECIMAL_SPEC_RE = /^\d{1,3}\.\d{1,3}$/;
 const DIMENSION_RE = /^\d+(?:\.\d+)?[*x×]\d+(?:[*x×]\d+)?$/i;
+const HYUNDAI_X_SUFFIX_RE = /^\dX\d{3}$/i;
 const SLASH_DIMENSION_RE = /^\d{2,4}\/\d+(?:\.\d+)?$/;
 const RANGE_YEAR_RE = /^(?:19|20)\d{2}[-/](?:19|20)?\d{2}$/;
 const SHORT_YEAR_RANGE_RE = /^(?:[0-3]\d|8\d|9\d)[-/](?:[0-3]\d|8\d|9\d)$/;
@@ -48,7 +49,8 @@ function isDisqualifiedToken(token: string): boolean {
   if (YEAR_RE.test(token) || RANGE_YEAR_RE.test(token) || SHORT_YEAR_RANGE_RE.test(token)) return true;
   if (MODEL_YEAR_RE.test(upper)) return true;
   if (DECIMAL_SPEC_RE.test(token)) return true;
-  if (DIMENSION_RE.test(token) || SLASH_DIMENSION_RE.test(token)) return true;
+  if (DIMENSION_RE.test(token) && !HYUNDAI_X_SUFFIX_RE.test(token)) return true;
+  if (SLASH_DIMENSION_RE.test(token)) return true;
   if (/^[\u0600-\u06ff]+$/.test(token)) return true;
   if (/^\d{1,4}$/.test(token)) return true;
   if (/^(?:SM\d|I[1-4]0|HD\d{2}|G[789]0|XG\d{2})$/i.test(upper)) return true;
@@ -139,4 +141,23 @@ export function extractOemFromText(rawText: string): OemExtractionResult {
     secondaryCodes,
     remainingText: normalizeDigitsAndSpaces(remaining),
   };
+}
+
+const INVALID_OEM_SPEC_RE = /^(?:(?:6|12|24|36|48)V(?:\d{1,4}W?(?:\/\d{1,4}W?)?)?|\d{1,4}W(?:\/\d{1,4}W?)?(?:\d{1,2}V)?|\d{2,4}\/\d{2,4}W|STD|UNIV(?:I|E)RSAL|PORTER|KIA|HYUNDAI|DAEWOO|TOYOTA|NISSAN|MOBIS|GOLD|CTR|GMB|KJC|BTX|HI-?Q|HAN-?AUTO|HANJIN)$/i;
+const PUNCT_ONLY_RE = /^[\s+_.,:;/\\\-*()[\]{}"'«»]+$/;
+const ARABIC_WORD_RE = /[\u0600-\u06ff]/;
+
+export function isValidExplicitOem(raw: string): boolean {
+  const clean = normalizeDigitsAndSpaces(raw).replace(/^['"«»]+|['"«»]+$/g, '').trim();
+  if (!clean || clean.length < 3 || clean.length > 28) return false;
+  if (PUNCT_ONLY_RE.test(clean)) return false;
+  if (ARABIC_WORD_RE.test(clean)) return false;
+  if (DECIMAL_SPEC_RE.test(clean)) return false;
+  if (DIMENSION_RE.test(clean) && !HYUNDAI_X_SUFFIX_RE.test(clean)) return false;
+  if (/^\d{1,4}$/.test(clean)) return false;
+  if (YEAR_RE.test(clean) || RANGE_YEAR_RE.test(clean)) return false;
+  if (INVALID_OEM_SPEC_RE.test(clean)) return false;
+  if (EXCLUDED_TOKENS.has(clean.toUpperCase())) return false;
+  if (!/[A-Za-z0-9]{3}/.test(clean.replace(/[-/.]/g, ''))) return false;
+  return true;
 }

@@ -16,7 +16,7 @@ export interface ExtractedPartRowInput {
 
 export async function saveExtractedParts(
   catalogId: string,
-  supplierId: string,
+  supplierId: string | null,
   rows: ExtractedPartRowInput[],
   repo: PartRepository = new PartRepository(),
 ): Promise<number> {

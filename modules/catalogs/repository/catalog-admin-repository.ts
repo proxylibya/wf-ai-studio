@@ -11,7 +11,22 @@ const logger = createLogger('catalog-admin-repository');
 
 function updateMemoryCatalog(
   id: string,
-  patch: Partial<Pick<CatalogRecord, 'deletedAt' | 'status' | 'supplierId' | 'issuedAt' | 'firstPageMetadataIncomplete' | 'processingError'>>,
+  patch: Partial<
+    Pick<
+      CatalogRecord,
+      | 'deletedAt'
+      | 'status'
+      | 'supplierId'
+      | 'issuedAt'
+      | 'firstPageMetadataIncomplete'
+      | 'headerFingerprint'
+      | 'headerPhones'
+      | 'supplierSource'
+      | 'issuedAtSource'
+      | 'supplierWarning'
+      | 'processingError'
+    >
+  >,
 ): CatalogRecord | null {
   const map = getMemoryCatalogsMap();
   const row = map.get(id);
@@ -45,7 +60,16 @@ export class CatalogAdminRepository {
 
   async updateAfterReprocess(
     id: string,
-    meta: { supplierId: string | null; issuedAt: Date | null; firstPageMetadataIncomplete: boolean },
+    meta: {
+      supplierId: string | null;
+      issuedAt: Date | null;
+      firstPageMetadataIncomplete: boolean;
+      headerFingerprint?: string | null;
+      headerPhones?: string[];
+      supplierSource?: CatalogRecord['supplierSource'];
+      issuedAtSource?: CatalogRecord['issuedAtSource'];
+      supplierWarning?: string | null;
+    },
   ): Promise<CatalogRecord | null> {
     const now = new Date();
     const patch = {
@@ -53,6 +77,11 @@ export class CatalogAdminRepository {
       supplierId: meta.supplierId,
       issuedAt: meta.issuedAt,
       firstPageMetadataIncomplete: meta.firstPageMetadataIncomplete,
+      ...(meta.headerFingerprint !== undefined ? { headerFingerprint: meta.headerFingerprint } : {}),
+      ...(meta.headerPhones !== undefined ? { headerPhones: meta.headerPhones } : {}),
+      ...(meta.supplierSource !== undefined ? { supplierSource: meta.supplierSource } : {}),
+      ...(meta.issuedAtSource !== undefined ? { issuedAtSource: meta.issuedAtSource } : {}),
+      ...(meta.supplierWarning !== undefined ? { supplierWarning: meta.supplierWarning } : {}),
       processingError: null,
     };
     try {
@@ -71,7 +100,14 @@ export class CatalogAdminRepository {
 
   async updateMetadata(
     id: string,
-    meta: { supplierId: string; issuedAt: Date | null; firstPageMetadataIncomplete: boolean },
+    meta: {
+      supplierId: string;
+      issuedAt: Date | null;
+      firstPageMetadataIncomplete: boolean;
+      supplierSource?: CatalogRecord['supplierSource'];
+      issuedAtSource?: CatalogRecord['issuedAtSource'];
+      supplierWarning?: string | null;
+    },
   ): Promise<CatalogRecord | null> {
     const now = new Date();
     try {
@@ -138,6 +174,11 @@ function findOrCreateMemoryManualCatalog(adminUserId: string): CatalogRecord {
     fileType: 'Excel',
     issuedAt: null,
     firstPageMetadataIncomplete: false,
+    headerFingerprint: null,
+    headerPhones: [],
+    supplierSource: null,
+    issuedAtSource: null,
+    supplierWarning: null,
     uploadedAt: now,
     processingError: null,
     deletedAt: null,

@@ -7,7 +7,7 @@ import type {
 
 export interface NewPartInsert {
   catalogId: string;
-  supplierId: string;
+  supplierId: string | null;
   itemNumber: string;
   itemName: string;
   carModel: string | null;
@@ -30,7 +30,7 @@ export interface PartRecord extends NewPartInsert {
 export interface CartPartSummary {
   id: string;
   catalogId: string;
-  supplierId: string;
+  supplierId: string | null;
   itemNumber: string;
   itemName: string;
   carModel: string | null;
@@ -43,7 +43,7 @@ export interface CartPartSummary {
 export interface PartSearchRawRow {
   id: string;
   catalogId: string;
-  supplierId: string;
+  supplierId: string | null;
   itemNumber: string;
   itemName: string;
   carModel: string | null;
@@ -81,7 +81,7 @@ export function toGuestPartRow(row: PartSearchRawRow): GuestPartRowDto {
   return {
     id: row.id,
     catalogId: row.catalogId,
-    supplierId: row.supplierId,
+    supplierId: row.supplierId ?? '',
     itemNumber: row.itemNumber,
     itemName: row.itemName,
     carModel: row.carModel,

@@ -3,9 +3,14 @@ import { pathToFileURL } from 'node:url';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { EXTRACTION_LIMITS } from '../../../shared/constants';
 import { extractFirstPageMetadata } from '../domain/first-page-metadata';
+import { extractLibyanPhonesFromText } from '../domain/metadata-layers';
 import { extractGeometricTablePage, type ColumnBoundary } from '../domain/pdf-table-geometry';
 import { joinCellTokensRtl, type PositionedToken } from '../domain/rtl-bidi';
-import { assessPageTextQuality, normalizeDigitsAndSpaces } from '../domain/text-quality';
+import {
+  assessPageTextQuality,
+  hasGarbledHeaderLines,
+  normalizeDigitsAndSpaces,
+} from '../domain/text-quality';
 import type {
   ExtractedCatalogData,
   HeaderMetadataOcrRunner,
@@ -13,12 +18,12 @@ import type {
   PdfDocumentMetadata,
   RawExtractedPage,
 } from '../domain/types';
-import { isGeminiVisionConfigured } from './gemini-vision-ocr';
-import { extractHeaderMetadataWithFallback, hasLocalTesseractBinary } from './ocr-runner';
+import { extractHeaderMetadataWithFallback } from './ocr-runner';
 import { extractPdfDocMetadata } from './pdf-cropper';
+import { inspectPdfPageHeaderZone } from './pdf-header-signals';
+import { runOcrForPendingPages } from './pdf-ocr-batch';
 
 let workerConfigured = false;
-
 let standardFontUrl: string | undefined;
 
 function ensurePdfWorker(): void {
@@ -30,12 +35,8 @@ function ensurePdfWorker(): void {
 }
 
 function splitDelimitedLine(line: string): string[] {
-  if (line.includes('|')) {
-    return line.split('|').map(normalizeDigitsAndSpaces).filter((c) => c.length > 0);
-  }
-  if (line.includes('\t')) {
-    return line.split('\t').map(normalizeDigitsAndSpaces).filter((c) => c.length > 0);
-  }
+  if (line.includes('|')) return line.split('|').map(normalizeDigitsAndSpaces).filter((c) => c.length > 0);
+  if (line.includes('\t')) return line.split('\t').map(normalizeDigitsAndSpaces).filter((c) => c.length > 0);
   return line.split(/\s{2,}/).map(normalizeDigitsAndSpaces).filter((c) => c.length > 0);
 }
 
@@ -43,29 +44,29 @@ function extractPositionedItems(rawItems: unknown[]): PositionedToken[] {
   const out: PositionedToken[] = [];
   for (const entry of rawItems) {
     if (!entry || typeof entry !== 'object') continue;
-    const candidate = entry as { str?: unknown; transform?: unknown; width?: unknown };
-    if (typeof candidate.str !== 'string' || !Array.isArray(candidate.transform)) continue;
-    const x = Number(candidate.transform[4] ?? 0);
-    const y = Number(candidate.transform[5] ?? 0);
-    const width = typeof candidate.width === 'number' ? candidate.width : 0;
-    if (candidate.str.trim().length > 0) out.push({ str: candidate.str, x, y, width });
+    const c = entry as { str?: unknown; transform?: unknown; width?: unknown };
+    if (typeof c.str !== 'string' || !Array.isArray(c.transform) || c.str.trim().length === 0) continue;
+    out.push({ str: c.str, x: Number(c.transform[4] ?? 0), y: Number(c.transform[5] ?? 0), width: typeof c.width === 'number' ? c.width : 0 });
   }
   return out;
 }
 
-function extractBottomFooterLines(tokens: PositionedToken[], pageHeight: number): string[] {
-  if (tokens.length === 0) return [];
-  const cutoffY = Math.max(pageHeight * 0.16, 80);
-  const bottom = tokens.filter((t) => t.y <= cutoffY);
-  if (bottom.length === 0) return [];
-  const sorted = [...bottom].sort((a, b) => b.y - a.y || a.x - b.x);
+function buildBands(tokens: PositionedToken[], raw: boolean): string[] {
+  const sorted = [...tokens].sort((a, b) => b.y - a.y || a.x - b.x);
   const bands: PositionedToken[][] = [];
   for (const tok of sorted) {
     const last = bands[bands.length - 1];
     if (last?.[0] && Math.abs(last[0].y - tok.y) <= 4.5) last.push(tok);
     else bands.push([tok]);
   }
-  return bands.map((b) => joinCellTokensRtl(b)).filter((line) => line.length > 0);
+  if (raw) return bands.map((b) => [...b].sort((a, b) => a.x - b.x).map((i) => i.str).join(' ').trim()).filter(Boolean);
+  return bands.map((b) => joinCellTokensRtl(b)).filter(Boolean);
+}
+
+function extractBottomFooterLines(tokens: PositionedToken[], pageHeight: number): string[] {
+  if (tokens.length === 0) return [];
+  const cutoffY = Math.max(pageHeight * 0.16, 80);
+  return buildBands(tokens.filter((t) => t.y <= cutoffY), false);
 }
 
 function buildPipeDelimitedPage(tokens: PositionedToken[]): { lines: string[]; rows: string[][] } | null {
@@ -89,52 +90,48 @@ function buildPipeDelimitedPage(tokens: PositionedToken[]): { lines: string[]; r
   return { lines, rows };
 }
 
-async function detectPageHeaderImage(page: pdfjs.PDFPageProxy): Promise<boolean> {
-  try {
-    const opList = await page.getOperatorList();
-    return (
-      opList.fnArray.includes(pdfjs.OPS.paintImageXObject) ||
-      opList.fnArray.includes(pdfjs.OPS.paintInlineImageXObject)
-    );
-  } catch {
-    return false;
-  }
+interface PageMetaSignals {
+  hasHeaderImage: boolean;
+  headerFingerprint: string | null;
+  headerGarbled: boolean;
+  headerPhones: string[];
+  rawLines: string[];
+  footerLines: string[];
 }
 
-function parseOcrText(ocrText: string): { lines: string[]; rows: string[][] } {
-  const lines = ocrText.split(/\r?\n/).map(normalizeDigitsAndSpaces).filter((l) => l.length > 0);
-  const rows = lines.map(splitDelimitedLine).filter((r) => r.length > 0);
-  return { lines, rows };
-}
-
-function makeStaticPage(
-  pageNumber: number,
-  lines: string[],
-  rows: string[][],
-  usedOcr: boolean,
-  hasHeaderImage: boolean,
-  validRatio: number,
-  footerLines?: string[],
-): RawExtractedPage {
+function attachMetaSignals(page: RawExtractedPage, signals: PageMetaSignals): RawExtractedPage {
   return {
-    pageNumber,
-    lines,
-    ...(footerLines && footerLines.length > 0 ? { footerLines } : {}),
-    rows,
-    usedOcr,
-    hasHeaderImage,
-    validRatio,
-    rawRowTexts: rows.map((r) => r.join(' | ')),
-    mergedCounts: rows.map(() => 1),
+    ...page,
+    ...(signals.footerLines.length > 0 ? { footerLines: signals.footerLines } : {}),
+    ...(signals.rawLines.length > 0 ? { rawLines: signals.rawLines } : {}),
+    hasHeaderImage: signals.hasHeaderImage,
+    headerFingerprint: signals.headerFingerprint,
+    headerGarbled: signals.headerGarbled,
+    headerPhones: signals.headerPhones,
   };
 }
 
-interface TextPassPage {
+interface TextPassPage extends PageMetaSignals {
   pageNumber: number;
-  hasHeaderImage: boolean;
-  footerLines: string[];
   acceptedPage: RawExtractedPage | null;
   boundaries: ColumnBoundary[] | null;
+}
+
+async function collectPageMetaSignals(
+  pdfPage: pdfjs.PDFPageProxy,
+  pageNumber: number,
+  totalPages: number,
+  positioned: PositionedToken[],
+  pageHeight: number,
+): Promise<PageMetaSignals> {
+  const headerZone = pageNumber === 1
+    ? await inspectPdfPageHeaderZone(pdfPage, pageHeight)
+    : { hasHeaderImage: false, headerFingerprint: null, imageCountInHeader: 0 };
+  const footerLines = pageNumber <= 2 || pageNumber >= totalPages - 1 ? extractBottomFooterLines(positioned, pageHeight) : [];
+  const rawLines = pageNumber === 1 ? buildBands(positioned, true) : [];
+  const headerGarbled = pageNumber === 1 ? hasGarbledHeaderLines(rawLines) : false;
+  const headerPhones = pageNumber === 1 ? extractLibyanPhonesFromText([...rawLines.slice(0, 14), ...footerLines].join('\n')) : [];
+  return { hasHeaderImage: headerZone.hasHeaderImage, headerFingerprint: headerZone.headerFingerprint, headerGarbled, headerPhones, rawLines, footerLines };
 }
 
 async function inspectTextLayerPage(
@@ -144,75 +141,34 @@ async function inspectTextLayerPage(
   fallbackBoundaries: ColumnBoundary[] | null,
 ): Promise<TextPassPage> {
   const pdfPage = await doc.getPage(pageNumber);
-  const hasHeaderImage = pageNumber === 1 ? await detectPageHeaderImage(pdfPage) : false;
-  const positioned = extractPositionedItems((await pdfPage.getTextContent()).items);
   const viewport = pdfPage.getViewport({ scale: 1 });
-  const footerLines =
-    pageNumber <= 2 || pageNumber >= totalPages - 1
-      ? extractBottomFooterLines(positioned, viewport.height)
-      : [];
+  const positioned = extractPositionedItems((await pdfPage.getTextContent()).items);
+  const signals = await collectPageMetaSignals(pdfPage, pageNumber, totalPages, positioned, viewport.height);
   const pipeParsed = buildPipeDelimitedPage(positioned);
   if (pipeParsed) {
     const q = assessPageTextQuality(pipeParsed.lines.join('\n'));
     if (q.isAcceptable) {
-      return {
-        pageNumber,
-        hasHeaderImage,
-        footerLines,
-        acceptedPage: makeStaticPage(pageNumber, pipeParsed.lines, pipeParsed.rows, false, hasHeaderImage, q.validRatio, footerLines),
-        boundaries: fallbackBoundaries,
+      const base: RawExtractedPage = {
+        pageNumber, lines: pipeParsed.lines, rows: pipeParsed.rows, usedOcr: false, validRatio: q.validRatio,
+        rawRowTexts: pipeParsed.rows.map((r) => r.join(' | ')), mergedCounts: pipeParsed.rows.map(() => 1),
       };
+      return { pageNumber, ...signals, acceptedPage: attachMetaSignals(base, signals), boundaries: fallbackBoundaries };
     }
   }
   const geo = extractGeometricTablePage(positioned, fallbackBoundaries);
   const q = assessPageTextQuality(geo.page.lines.join('\n'));
   if (q.isAcceptable) {
-    return {
-      pageNumber,
-      hasHeaderImage,
-      footerLines,
-      acceptedPage: { pageNumber, ...geo.page, footerLines, usedOcr: false, hasHeaderImage, validRatio: q.validRatio },
-      boundaries: geo.boundaries,
-    };
+    const base: RawExtractedPage = { pageNumber, ...geo.page, usedOcr: false, validRatio: q.validRatio };
+    return { pageNumber, ...signals, acceptedPage: attachMetaSignals(base, signals), boundaries: geo.boundaries };
   }
-  return { pageNumber, hasHeaderImage, footerLines, acceptedPage: null, boundaries: geo.boundaries };
+  return { pageNumber, ...signals, acceptedPage: null, boundaries: geo.boundaries };
 }
 
-async function runOcrForPendingPages(
-  pending: TextPassPage[],
-  bytes: Uint8Array,
-  ocrRunner: OcrRunner,
-  options: { hasCustomRunner: boolean; onProgress?: ((done: number, total: number) => void) | undefined; deadlineMs?: number | undefined },
-): Promise<Map<number, RawExtractedPage>> {
-  const out = new Map<number, RawExtractedPage>();
-  if (pending.length === 0) return out;
-  const localAvailable = options.hasCustomRunner || (await hasLocalTesseractBinary());
-  if (!options.hasCustomRunner && !localAvailable && !isGeminiVisionConfigured()) {
-    throw new Error('طبقة النص تالفة ولا يتوفر محرك OCR محلي أو إعداد الرؤية السحابية (يحتاج معالجة OCR / مراجعة)');
-  }
-  if (!localAvailable && pending.length > EXTRACTION_LIMITS.MAX_CLOUD_OCR_PAGES) {
-    throw new Error(
-      `يتطلب الكشف معالجة بصرية لعدد ${pending.length} صفحة تتجاوز سقف الدفعة السحابية (${EXTRACTION_LIMITS.MAX_CLOUD_OCR_PAGES} صفحة) — يحتاج معالجة OCR محلية`,
-    );
-  }
-  const deadlineAt = options.deadlineMs ? Date.now() + options.deadlineMs : null;
-  let cursor = 0;
-  let completed = 0;
-  const worker = async (): Promise<void> => {
-    while (cursor < pending.length) {
-      if (deadlineAt !== null && Date.now() > deadlineAt) throw new Error('تجاوزت معالجة OCR المهلة الزمنية المحددة للكتالوج');
-      const item = pending[cursor++];
-      if (!item) continue;
-      const text = await ocrRunner({ pageNumber: item.pageNumber, pdfBytes: bytes, imageBytesList: [] });
-      const parsed = parseOcrText(text);
-      const q = assessPageTextQuality(parsed.lines.join('\n'));
-      out.set(item.pageNumber, makeStaticPage(item.pageNumber, parsed.lines, parsed.rows, true, item.hasHeaderImage, q.validRatio, item.footerLines));
-      completed += 1;
-      options.onProgress?.(completed, pending.length);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(EXTRACTION_LIMITS.OCR_CONCURRENCY, pending.length) }, () => worker()));
-  return out;
+function buildFallbackMetadataPage(pass: TextPassPage): RawExtractedPage {
+  return attachMetaSignals(
+    { pageNumber: pass.pageNumber, lines: pass.rawLines.map(normalizeDigitsAndSpaces).filter(Boolean), rows: [], usedOcr: false },
+    pass,
+  );
 }
 
 async function enrichHeaderMetadataIfNeeded(
@@ -220,32 +176,61 @@ async function enrichHeaderMetadataIfNeeded(
   bytes: Uint8Array,
   filename: string,
   pdfInfo: PdfDocumentMetadata | null,
-  customHeaderRunner?: HeaderMetadataOcrRunner,
+  options: PdfParseOptions,
+  firstPass: TextPassPage | undefined,
 ): Promise<{ supplier: string | null; issuedAt: string | null; confidence: number } | null> {
-  const preMeta = extractFirstPageMetadata(pages, { filename, pdfInfo });
-  const needsHeaderCheck = preMeta.rawSupplierName === null || preMeta.issuedAt === null || preMeta.supplierSource === 'filename-fallback';
+  if (options.matchedSupplierName && options.matchedSupplierSource) return null;
+  const metaPages = pages.length > 0 ? pages : firstPass ? [buildFallbackMetadataPage(firstPass)] : [];
+  const preMeta = extractFirstPageMetadata(metaPages, {
+    filename,
+    pdfInfo,
+    headerFingerprint: firstPass?.headerFingerprint ?? null,
+    headerPhones: firstPass?.headerPhones ?? [],
+    headerGarbled: Boolean(firstPass?.headerGarbled),
+    hasHeaderImage: Boolean(firstPass?.hasHeaderImage),
+  });
+  const needsHeaderCheck =
+    Boolean(firstPass?.headerGarbled) ||
+    Boolean(firstPass?.hasHeaderImage && (preMeta.rawSupplierName === null || preMeta.supplierSource === 'filename-fallback')) ||
+    preMeta.rawSupplierName === null ||
+    preMeta.issuedAt === null ||
+    preMeta.supplierSource === 'filename-fallback';
   if (!needsHeaderCheck) return null;
-  const hasVisualSignal = Boolean(pages[0]?.hasHeaderImage) || Boolean(pages[0]?.usedOcr) || preMeta.rawSupplierName === null;
-  if (!hasVisualSignal) return null;
   const res = await extractHeaderMetadataWithFallback({
     pdfBytes: bytes,
     filename,
-    ...(customHeaderRunner ? { customRunner: customHeaderRunner } : {}),
+    ...(options.headerMetadataOcrRunner ? { customRunner: options.headerMetadataOcrRunner } : {}),
   });
-  if (!res) return null;
-  return { supplier: res.supplierName, issuedAt: res.issuedAt, confidence: res.confidence };
+  return res ? { supplier: res.supplierName, issuedAt: res.issuedAt, confidence: res.confidence } : null;
 }
 
 export interface PdfParseOptions {
   filename?: string | undefined;
   hasCustomOcrRunner?: boolean | undefined;
   headerMetadataOcrRunner?: HeaderMetadataOcrRunner | undefined;
+  matchedSupplierName?: string | null | undefined;
+  matchedSupplierSource?: 'header-fingerprint' | 'phone-match' | null | undefined;
   onOcrProgress?: ((done: number, total: number) => void) | undefined;
   ocrDeadlineMs?: number | undefined;
 }
 
-async function inspectAndMergePdfPages(doc: pdfjs.PDFDocumentProxy, bytes: Uint8Array, ocrRunner: OcrRunner, options: PdfParseOptions): Promise<RawExtractedPage[]> {
-  if (doc.numPages > EXTRACTION_LIMITS.MAX_PAGES) throw new Error(`تجاوز الملف الحد الأقصى للصفحات (${EXTRACTION_LIMITS.MAX_PAGES})`);
+function mergeInspectedPages(inspected: TextPassPage[], ocrPages: Map<number, RawExtractedPage>): RawExtractedPage[] {
+  const merged: RawExtractedPage[] = [];
+  for (const item of inspected) {
+    if (item.acceptedPage) {
+      merged.push(item.acceptedPage);
+      continue;
+    }
+    const ocrPage = ocrPages.get(item.pageNumber);
+    if (ocrPage) merged.push(attachMetaSignals(ocrPage, item));
+  }
+  return merged;
+}
+
+async function inspectAllPages(doc: pdfjs.PDFDocumentProxy): Promise<TextPassPage[]> {
+  if (doc.numPages > EXTRACTION_LIMITS.MAX_PAGES) {
+    throw new Error(`تجاوز الملف الحد الأقصى للصفحات (${EXTRACTION_LIMITS.MAX_PAGES})`);
+  }
   const inspected: TextPassPage[] = [];
   let boundaries: ColumnBoundary[] | null = null;
   for (let pageNo = 1; pageNo <= doc.numPages; pageNo += 1) {
@@ -253,12 +238,7 @@ async function inspectAndMergePdfPages(doc: pdfjs.PDFDocumentProxy, bytes: Uint8
     boundaries = pass.boundaries;
     inspected.push(pass);
   }
-  const ocrPages = await runOcrForPendingPages(inspected.filter((p) => p.acceptedPage === null), bytes, ocrRunner, {
-    hasCustomRunner: Boolean(options.hasCustomOcrRunner),
-    onProgress: options.onOcrProgress,
-    deadlineMs: options.ocrDeadlineMs,
-  });
-  return inspected.map((item) => item.acceptedPage ?? ocrPages.get(item.pageNumber)).filter((p): p is RawExtractedPage => Boolean(p));
+  return inspected;
 }
 
 export async function parsePdfCatalog(bytes: Uint8Array, ocrRunner: OcrRunner, options: PdfParseOptions = {}): Promise<ExtractedCatalogData> {
@@ -270,15 +250,28 @@ export async function parsePdfCatalog(bytes: Uint8Array, ocrRunner: OcrRunner, o
   });
   const doc = await loadingTask.promise;
   try {
-    const pages = await inspectAndMergePdfPages(doc, bytes, ocrRunner, options);
+    const inspected = await inspectAllPages(doc);
+    const firstPass = inspected[0];
+    const ocrPages = await runOcrForPendingPages(inspected.filter((p) => p.acceptedPage === null), bytes, ocrRunner, {
+      hasCustomRunner: Boolean(options.hasCustomOcrRunner),
+      onProgress: options.onOcrProgress,
+      deadlineMs: options.ocrDeadlineMs,
+    });
+    const pages = mergeInspectedPages(inspected, ocrPages);
     const totalRows = pages.reduce((sum, p) => sum + p.rows.length, 0);
     if (totalRows > EXTRACTION_LIMITS.MAX_ROWS) throw new Error(`تجاوز الملف الحد الأقصى المسموح للصفوف (${EXTRACTION_LIMITS.MAX_ROWS})`);
-    const headerMeta = await enrichHeaderMetadataIfNeeded(pages, bytes, options.filename ?? '', pdfInfo, options.headerMetadataOcrRunner);
+    const headerMeta = await enrichHeaderMetadataIfNeeded(pages, bytes, options.filename ?? '', pdfInfo, options, firstPass);
     return {
       pages, engineUsed: 'ts-v2-geometric', filename: options.filename, pdfInfo,
       headerSupplierOverride: headerMeta?.supplier ?? null,
       headerIssuedAtOverride: headerMeta?.issuedAt ?? null,
       headerMetadataConfidence: headerMeta?.confidence,
+      headerFingerprint: firstPass?.headerFingerprint ?? null,
+      headerPhones: firstPass?.headerPhones ?? [],
+      headerGarbled: Boolean(firstPass?.headerGarbled),
+      hasHeaderImage: Boolean(firstPass?.hasHeaderImage),
+      matchedSupplierName: options.matchedSupplierName ?? null,
+      matchedSupplierSource: options.matchedSupplierSource ?? null,
     };
   } finally {
     await loadingTask.destroy();

@@ -1,7 +1,7 @@
 'use client';
 
 import { AlertCircle, AlertTriangle, CheckCircle2, Clock, Loader2 } from 'lucide-react';
-import type { CatalogStatus } from '../../shared/constants';
+import { METADATA_SOURCE_LABELS, type CatalogStatus, type MetadataSource } from '../../shared/constants';
 
 const STATUS_META: Record<CatalogStatus, { label: string; cls: string }> = {
   uploaded: {
@@ -31,37 +31,60 @@ function StatusIcon({ status }: { status: CatalogStatus }) {
   }
 }
 
+function StatusNotes({
+  status,
+  errorText,
+  supplierWarning,
+  supplierSource,
+}: {
+  status: CatalogStatus;
+  errorText: string | null;
+  supplierWarning: string | null;
+  supplierSource: MetadataSource | null;
+}) {
+  return (
+    <>
+      {status === 'failed' && errorText ? (
+        <span className="block max-w-[230px] whitespace-normal break-words text-[11px] leading-snug text-red-700 dark:text-red-300">{errorText}</span>
+      ) : null}
+      {supplierWarning ? (
+        <span className="block max-w-[230px] whitespace-normal break-words text-[11px] leading-snug text-amber-700 dark:text-amber-300">{supplierWarning}</span>
+      ) : supplierSource ? (
+        <span className="text-[11px] text-slate-500 dark:text-slate-400">المصدر: {METADATA_SOURCE_LABELS[supplierSource]}</span>
+      ) : null}
+    </>
+  );
+}
+
 export function CatalogStatusCell({
   status,
   incompleteFlag,
   errorText,
+  supplierWarning,
+  supplierSource,
 }: {
   status: CatalogStatus;
   incompleteFlag: boolean;
   errorText: string | null;
+  supplierWarning?: string | null;
+  supplierSource?: MetadataSource | null;
 }) {
   const meta = STATUS_META[status];
+  const warningLabel = supplierWarning ?? 'بيانات الصفحة الأولى غير مكتملة';
   return (
     <div className="inline-flex flex-col items-start gap-1">
       <div className="inline-flex items-center gap-2">
-        <span
-          title={errorText ?? undefined}
-          className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium ${meta.cls}`}
-        >
+        <span title={errorText ?? undefined} className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium ${meta.cls}`}>
           <StatusIcon status={status} />
           <span>{meta.label}</span>
         </span>
         {incompleteFlag ? (
-          <span title="بيانات الصفحة الأولى غير مكتملة" aria-label="بيانات الصفحة الأولى غير مكتملة">
+          <span title={warningLabel} aria-label={warningLabel}>
             <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
           </span>
         ) : null}
       </div>
-      {status === 'failed' && errorText ? (
-        <span className="max-w-[260px] text-[11px] leading-snug text-red-700 dark:text-red-300">
-          {errorText}
-        </span>
-      ) : null}
+      <StatusNotes status={status} errorText={errorText} supplierWarning={supplierWarning ?? null} supplierSource={supplierSource ?? null} />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import type { ExtractedCatalogData, RawExtractedPage } from '../domain/types';
 const PythonPageSchema = z.object({
   pageNumber: z.number().int().positive(),
   lines: z.array(z.string()),
+  footerLines: z.array(z.string()).optional(),
   rows: z.array(z.array(z.string())),
   usedOcr: z.boolean().default(false),
   hasHeaderImage: z.boolean().optional(),
@@ -17,6 +18,7 @@ const PythonPageSchema = z.object({
 const PythonExtractResponseSchema = z.object({
   pages: z.array(PythonPageSchema),
   headerSupplierOverride: z.string().nullable().optional(),
+  headerIssuedAtOverride: z.string().nullable().optional(),
 });
 
 export function isPythonExtractorConfigured(): boolean {
@@ -38,6 +40,7 @@ function parsePythonPayload(rawJson: unknown): ExtractedCatalogData | null {
   const pages: RawExtractedPage[] = parsed.data.pages.map((p) => ({
     pageNumber: p.pageNumber,
     lines: p.lines,
+    footerLines: p.footerLines,
     rows: p.rows,
     usedOcr: p.usedOcr,
     hasHeaderImage: p.hasHeaderImage,
@@ -48,8 +51,9 @@ function parsePythonPayload(rawJson: unknown): ExtractedCatalogData | null {
   }));
   return {
     pages,
-    engineUsed: 'python-docling-paddleocr',
+    engineUsed: 'python-pdfplumber-paddleocr',
     headerSupplierOverride: parsed.data.headerSupplierOverride ?? null,
+    headerIssuedAtOverride: parsed.data.headerIssuedAtOverride ?? null,
   };
 }
 

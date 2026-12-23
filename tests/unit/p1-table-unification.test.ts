@@ -35,14 +35,18 @@ describe('P1 generic table unification across templates B, C & family classifier
     const rows = await extractDisentangled('__________________________25-6-2026_a215f8e4.pdf');
     expect(rows.length).toBeGreaterThanOrEqual(1550);
     expect(rows.filter((r) => !r.itemNumber).length).toBe(0);
-    expect(rows.filter((r) => r.originalNumber.length > 0).length).toBeGreaterThanOrEqual(1300);
+    expect(rows.filter((r) => r.originalNumber.length > 0).length).toBeGreaterThanOrEqual(1220);
+    expect(rows.some((r) => r.originalNumber === 'اللون ابيض' || r.originalNumber === '12V21/5W')).toBe(false);
+    expect(rows.some((r) => r.originalNumber === '3X000')).toBe(true);
     expect(rows.some((r) => r.itemName.includes('قوائم أسعار'))).toBe(false);
   }, 30_000);
 
   it('splits Template B type column out of البيان and preserves OEMs (4d6a68c5.pdf)', async () => {
     const rows = await extractDisentangled('________________________________4d6a68c5.pdf');
     expect(rows.length).toBeGreaterThanOrEqual(2700);
-    expect(rows.filter((r) => r.originalNumber.length > 0).length).toBeGreaterThanOrEqual(2100);
+    expect(rows.filter((r) => r.originalNumber.length > 0).length).toBeGreaterThanOrEqual(1950);
+    expect(rows.some((r) => r.originalNumber === 'STD' || r.originalNumber === '0.50' || r.originalNumber === '22*25*50')).toBe(false);
+    expect(rows.some((r) => r.originalNumber === '2X600')).toBe(true);
     expect(rows.filter((r) => r.type.length > 0).length).toBeGreaterThanOrEqual(2500);
     const first = rows[0];
     expect(first?.itemNumber).toBe('6059');

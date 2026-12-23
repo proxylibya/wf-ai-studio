@@ -56,6 +56,23 @@ function buildOrderBy(query: PartSearchQuery) {
   return buildPartSortOrder(query.sort, query.dir);
 }
 
+const PART_SELECT_COLUMNS = {
+  id: parts.id,
+  catalogId: parts.catalogId,
+  supplierId: parts.supplierId,
+  itemNumber: parts.itemNumber,
+  itemName: parts.itemName,
+  carModel: parts.carModel,
+  originalNumber: parts.originalNumber,
+  type: parts.type,
+  pricePrimary: parts.pricePrimary,
+  priceSecondaryAmount: parts.priceSecondaryAmount,
+  priceSecondaryLabel: parts.priceSecondaryLabel,
+  supplierName: suppliers.name,
+  family: parts.family,
+  createdAt: parts.createdAt,
+};
+
 async function queryPostgresParts(query: PartSearchQuery): Promise<{
   rows: PartSearchRawRow[];
   totalCount: number;
@@ -66,31 +83,20 @@ async function queryPostgresParts(query: PartSearchQuery): Promise<{
   const [countRows, dataRows] = await Promise.all([
     db.select({ total: sql<number>`count(*)::int` }).from(parts).innerJoin(catalogs, eq(parts.catalogId, catalogs.id)).where(whereClause),
     db
-      .select({
-        id: parts.id,
-        catalogId: parts.catalogId,
-        supplierId: parts.supplierId,
-        itemNumber: parts.itemNumber,
-        itemName: parts.itemName,
-        carModel: parts.carModel,
-        originalNumber: parts.originalNumber,
-        type: parts.type,
-        pricePrimary: parts.pricePrimary,
-        priceSecondaryAmount: parts.priceSecondaryAmount,
-        priceSecondaryLabel: parts.priceSecondaryLabel,
-        supplierName: suppliers.name,
-        family: parts.family,
-        createdAt: parts.createdAt,
-      })
+      .select(PART_SELECT_COLUMNS)
       .from(parts)
       .innerJoin(catalogs, eq(parts.catalogId, catalogs.id))
-      .innerJoin(suppliers, eq(parts.supplierId, suppliers.id))
+      .leftJoin(suppliers, eq(parts.supplierId, suppliers.id))
       .where(whereClause)
       .orderBy(...buildOrderBy(query))
       .limit(query.pageSize)
       .offset(offset),
   ]);
-  const rows: PartSearchRawRow[] = dataRows.map((r) => ({ ...r, family: r.family as PartFamilyKey }));
+  const rows: PartSearchRawRow[] = dataRows.map((r) => ({
+    ...r,
+    supplierName: r.supplierName ?? 'غير محدد',
+    family: r.family as PartFamilyKey,
+  }));
   return { rows, totalCount: countRows[0]?.total ?? 0 };
 }
 

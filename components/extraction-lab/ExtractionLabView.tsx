@@ -92,8 +92,8 @@ export function ExtractionLabView({ autoRunSample }: { autoRunSample: boolean })
 
   const activeRun = s.run;
   const engineLabel = activeRun
-    ? activeRun.engine === 'python-docling-paddleocr'
-      ? 'خدمة OCR الخارجية المفعلة'
+    ? activeRun.engine === 'python-pdfplumber-paddleocr' || activeRun.engine === 'python-docling-paddleocr'
+      ? 'خدمة OCR الخارجية (pdfplumber / PyMuPDF / PaddleOCR)'
       : 'المحرك الهجين V2 (هندسي + OCR محلي/سحابي)'
     : null;
   return (

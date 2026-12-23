@@ -29,6 +29,8 @@ export const suppliers = pgTable('suppliers', {
   id: uuid('id').defaultRandom().primaryKey(),
   name: text('name').notNull(),
   mergedIntoId: uuid('merged_into_id'),
+  headerFingerprints: text('header_fingerprints').array(),
+  phones: text('phones').array(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -47,6 +49,11 @@ export const catalogs = pgTable('catalogs', {
   fileType: text('file_type').notNull(),
   issuedAt: timestamp('issued_at', { withTimezone: true }),
   firstPageMetadataIncomplete: boolean('first_page_metadata_incomplete').notNull().default(false),
+  headerFingerprint: text('header_fingerprint'),
+  headerPhones: text('header_phones').array(),
+  supplierSource: text('supplier_source'),
+  issuedAtSource: text('issued_at_source'),
+  supplierWarning: text('supplier_warning'),
   uploadedAt: timestamp('uploaded_at', { withTimezone: true }).notNull().defaultNow(),
   processingError: text('processing_error'),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
@@ -69,9 +76,7 @@ export const parts = pgTable('parts', {
   catalogId: uuid('catalog_id')
     .notNull()
     .references(() => catalogs.id, { onDelete: 'cascade' }),
-  supplierId: uuid('supplier_id')
-    .notNull()
-    .references(() => suppliers.id, { onDelete: 'cascade' }),
+  supplierId: uuid('supplier_id').references(() => suppliers.id, { onDelete: 'set null' }),
   itemNumber: text('item_number').notNull(),
   itemName: text('item_name').notNull(),
   carModel: text('car_model'),

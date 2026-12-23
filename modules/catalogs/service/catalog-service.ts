@@ -247,7 +247,7 @@ export async function claimAndProcessPendingCatalogTask(
       catalogId: task.catalogId,
       reason: err instanceof Error ? err.message : String(err),
     });
-    return false;
+    return true;
   }
 }
 

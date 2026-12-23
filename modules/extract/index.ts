@@ -3,7 +3,8 @@ export { deduplicateRows } from './domain/deduplicate';
 export { disentangleForPersistence, disentangleNormalizedRow } from './domain/deep-disentangler';
 export { extractFirstPageMetadata, type ExtractMetadataOptions } from './domain/first-page-metadata';
 export { extractLibyanCarAndNotes, extractTechnicalNotes } from './domain/libyan-car-catalog';
-export { extractOemFromText } from './domain/oem-extractor';
+export { extractLibyanPhonesFromText } from './domain/metadata-layers';
+export { extractOemFromText, isValidExplicitOem } from './domain/oem-extractor';
 export { extractGeometricTablePage, groupTokensIntoBands } from './domain/pdf-table-geometry';
 export {
   hasArabicText,
@@ -14,6 +15,8 @@ export {
 } from './domain/rtl-bidi';
 export {
   assessPageTextQuality,
+  hasControlOrPuaChars,
+  hasGarbledHeaderLines,
   normalizeArabicSearchKey,
   normalizeArabicUnicode,
   normalizeDigitsAndSpaces,
@@ -32,7 +35,13 @@ export type {
   RawPriceCandidate,
   TextQualityAssessment,
 } from './domain/types';
+export { extractHeaderMetadataWithFallback } from './parsers/ocr-runner';
 export { cropPdfHeaderFooterPdf, extractPdfDocMetadata, extractPdfPageSlice } from './parsers/pdf-cropper';
+export {
+  inspectPdfHeaderSignals,
+  inspectPdfPageHeaderZone,
+  type StageOneInspectionResult,
+} from './parsers/pdf-header-signals';
 export { isPythonExtractorConfigured, tryExtractViaPythonService } from './parsers/python-client';
 export { extractParts } from './service/extract-service';
 export {

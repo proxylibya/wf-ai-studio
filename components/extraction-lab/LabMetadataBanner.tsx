@@ -2,17 +2,8 @@
 
 import { AlertTriangle, CheckCircle2, Edit3, Save } from 'lucide-react';
 import { useState } from 'react';
-import type { MetadataSource } from '../../shared/constants';
+import { METADATA_SOURCE_LABELS } from '../../shared/constants';
 import type { ExtractionMetadataDto } from '../../shared/contracts/index';
-
-const SOURCE_LABELS: Record<MetadataSource, string> = {
-  'first-page-text': 'نص الصفحة الأولى',
-  'header-image-ocr': 'قراءة صورة الترويسة',
-  'footer-scan': 'مسح التذييل المتكرر',
-  'pdf-info': 'بيانات الملف الوصفية',
-  'filename-fallback': 'اقتراح من اسم الملف',
-  'manual-override': 'تعديل يدوي',
-};
 
 function SupplierStatusIcon({ complete }: { complete: boolean }) {
   if (complete) return <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />;
@@ -20,8 +11,8 @@ function SupplierStatusIcon({ complete }: { complete: boolean }) {
 }
 
 function SupplierSummary({ metadata, editing, onToggle }: { metadata: ExtractionMetadataDto; editing: boolean; onToggle: () => void }) {
-  const supSource = metadata.supplierSource ? SOURCE_LABELS[metadata.supplierSource] : null;
-  const dateSource = metadata.issuedAtSource ? SOURCE_LABELS[metadata.issuedAtSource] : null;
+  const supSource = metadata.supplierSource ? METADATA_SOURCE_LABELS[metadata.supplierSource] : null;
+  const dateSource = metadata.issuedAtSource ? METADATA_SOURCE_LABELS[metadata.issuedAtSource] : null;
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0 space-y-1">

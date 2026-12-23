@@ -30,8 +30,8 @@ function toAdminPartDto(row: {
   id: string;
   catalogId: string;
   catalogName: string;
-  supplierId: string;
-  supplierName: string;
+  supplierId: string | null;
+  supplierName: string | null;
   itemNumber: string;
   itemName: string;
   carModel: string | null;
@@ -47,8 +47,8 @@ function toAdminPartDto(row: {
     id: row.id,
     catalogId: row.catalogId,
     catalogName: row.catalogName,
-    supplierId: row.supplierId,
-    supplierName: row.supplierName,
+    supplierId: row.supplierId ?? '',
+    supplierName: row.supplierName ?? 'غير محدد',
     itemNumber: row.itemNumber,
     itemName: row.itemName,
     carModel: row.carModel,
@@ -79,7 +79,7 @@ function listMemoryAdminParts(query: AdminListQuery): { items: AdminPartItemDto[
     const cat = catsMap.get(part.catalogId);
     if (cat && cat.deletedAt !== null) continue;
     const catalogName = cat?.originalFilename ?? 'كتالوج غير معروف';
-    const supplierName = supsMap.get(part.supplierId)?.name ?? 'غير محدد';
+    const supplierName = part.supplierId ? (supsMap.get(part.supplierId)?.name ?? 'غير محدد') : 'غير محدد';
     const haystack = `${part.itemNumber} ${part.itemName} ${part.originalNumber} ${part.carModel ?? ''} ${part.type} ${supplierName} ${catalogName}`.toLowerCase();
     if (needle && !haystack.includes(needle)) continue;
     rows.push(toAdminPartDto({ ...part, catalogName, supplierName }));
@@ -130,9 +130,9 @@ export class PartAdminRepository {
       const whereClause = and(...filters);
       const offset = (query.page - 1) * query.pageSize;
       const [countRows, dataRows] = await Promise.all([
-        db.select({ total: sql<number>`count(*)::int` }).from(parts).innerJoin(catalogs, eq(parts.catalogId, catalogs.id)).innerJoin(suppliers, eq(parts.supplierId, suppliers.id)).where(whereClause),
+        db.select({ total: sql<number>`count(*)::int` }).from(parts).innerJoin(catalogs, eq(parts.catalogId, catalogs.id)).leftJoin(suppliers, eq(parts.supplierId, suppliers.id)).where(whereClause),
         db.select({ id: parts.id, catalogId: parts.catalogId, catalogName: catalogs.originalFilename, supplierId: parts.supplierId, supplierName: suppliers.name, itemNumber: parts.itemNumber, itemName: parts.itemName, carModel: parts.carModel, originalNumber: parts.originalNumber, type: parts.type, pricePrimary: parts.pricePrimary, priceSecondaryAmount: parts.priceSecondaryAmount, priceSecondaryLabel: parts.priceSecondaryLabel, family: parts.family, createdAt: parts.createdAt })
-          .from(parts).innerJoin(catalogs, eq(parts.catalogId, catalogs.id)).innerJoin(suppliers, eq(parts.supplierId, suppliers.id))
+          .from(parts).innerJoin(catalogs, eq(parts.catalogId, catalogs.id)).leftJoin(suppliers, eq(parts.supplierId, suppliers.id))
           .where(whereClause).orderBy(...buildAdminPartOrder(query.sort, query.dir)).limit(query.pageSize).offset(offset),
       ]);
       return { items: dataRows.map(toAdminPartDto), totalCount: countRows[0]?.total ?? 0 };
@@ -147,7 +147,7 @@ export class PartAdminRepository {
       const db = getDb();
       const rows = await db
         .select({ id: parts.id, catalogId: parts.catalogId, catalogName: catalogs.originalFilename, supplierId: parts.supplierId, supplierName: suppliers.name, itemNumber: parts.itemNumber, itemName: parts.itemName, carModel: parts.carModel, originalNumber: parts.originalNumber, type: parts.type, pricePrimary: parts.pricePrimary, priceSecondaryAmount: parts.priceSecondaryAmount, priceSecondaryLabel: parts.priceSecondaryLabel, family: parts.family, createdAt: parts.createdAt })
-        .from(parts).innerJoin(catalogs, eq(parts.catalogId, catalogs.id)).innerJoin(suppliers, eq(parts.supplierId, suppliers.id))
+        .from(parts).innerJoin(catalogs, eq(parts.catalogId, catalogs.id)).leftJoin(suppliers, eq(parts.supplierId, suppliers.id))
         .where(eq(parts.id, id)).limit(1);
       return rows[0] ? toAdminPartDto(rows[0]) : null;
     } catch (err: unknown) {
@@ -155,7 +155,7 @@ export class PartAdminRepository {
       const part = readGlobalMap<PartRecord>('__wafarParts').get(id);
       if (!part) return null;
       const cat = readGlobalMap<{ originalFilename: string }>('__wafarCatalogs').get(part.catalogId);
-      const sup = readGlobalMap<{ name: string }>('__wafarSuppliers').get(part.supplierId);
+      const sup = part.supplierId ? readGlobalMap<{ name: string }>('__wafarSuppliers').get(part.supplierId) : undefined;
       return toAdminPartDto({ ...part, catalogName: cat?.originalFilename ?? 'كتالوج', supplierName: sup?.name ?? 'غير محدد' });
     }
   }

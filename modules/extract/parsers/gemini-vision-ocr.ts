@@ -108,6 +108,25 @@ function toBase64Pdf(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString('base64');
 }
 
+function safeParseVisionJson(raw: string): unknown {
+  const trimmed = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  if (!trimmed) return {};
+  try {
+    return JSON.parse(trimmed) as unknown;
+  } catch {
+    const start = trimmed.indexOf('{');
+    const end = trimmed.lastIndexOf('}');
+    if (start >= 0 && end > start) {
+      try {
+        return JSON.parse(trimmed.slice(start, end + 1)) as unknown;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+}
+
 function formatVisionRowsAsText(parsed: z.infer<typeof PageVisionResponseSchema>): string {
   const rowLines = parsed.rows
     .map((cells) => cells.map((c) => c.trim()).join(' | ').trim())
@@ -144,8 +163,9 @@ export async function extractPdfPageViaGeminiVision(input: {
     );
     return interaction.output_text?.trim() ?? '';
   });
-  const parsed = PageVisionResponseSchema.safeParse(JSON.parse(raw || '{}'));
-  if (!parsed.success) {
+  const parsedJson = safeParseVisionJson(raw);
+  const parsed = parsedJson === null ? null : PageVisionResponseSchema.safeParse(parsedJson);
+  if (!parsed || !parsed.success) {
     throw new Error(`استجابة الرؤية السحابية للصفحة ${input.pageNumber} غير صالحة`);
   }
   const formatted = formatVisionRowsAsText(parsed.data);
@@ -184,7 +204,9 @@ export async function extractHeaderMetadataViaGeminiVision(input: {
     );
     return interaction.output_text?.trim() ?? '';
   });
-  const parsed = HeaderVisionResponseSchema.safeParse(JSON.parse(raw || '{}'));
+  const parsedJson = safeParseVisionJson(raw);
+  if (parsedJson === null) return null;
+  const parsed = HeaderVisionResponseSchema.safeParse(parsedJson);
   if (!parsed.success) return null;
   return {
     supplierName: parsed.data.supplierName?.trim() || null,

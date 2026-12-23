@@ -27,9 +27,9 @@ function buildColumns(opts: {
   onRetry: (id: string) => void;
 }): DataTableColumn<CatalogItemDto>[] {
   return [
-    { key: 'originalFilename', label: 'الملف', render: (row) => <Link href={`/search?file=${row.id}`} className="font-medium text-slate-900 hover:text-[#C23B00] hover:underline dark:text-slate-100 dark:hover:text-[#FF8B00]">{row.originalFilename}</Link> },
-    { key: 'supplierName', label: 'المورد', render: (row) => <span className="text-slate-600 dark:text-slate-400">{row.supplierName ?? '—'}</span> },
-    { key: 'status', label: 'الحالة', render: (row) => <CatalogStatusCell status={row.status} incompleteFlag={row.firstPageMetadataIncomplete} errorText={row.processingError} /> },
+    { key: 'originalFilename', label: 'الملف', render: (row) => <Link href={`/search?file=${row.id}`} title={row.originalFilename} className="block max-w-[200px] truncate font-medium text-slate-900 hover:text-[#C23B00] hover:underline dark:text-slate-100 dark:hover:text-[#FF8B00]">{row.originalFilename}</Link> },
+    { key: 'supplierName', label: 'المورد', render: (row) => <span title={row.supplierName ?? undefined} className="block max-w-[140px] truncate text-slate-600 dark:text-slate-400">{row.supplierName ?? '—'}</span> },
+    { key: 'status', label: 'الحالة', render: (row) => <CatalogStatusCell status={row.status} incompleteFlag={row.firstPageMetadataIncomplete} errorText={row.processingError} supplierWarning={row.supplierWarning} supplierSource={row.supplierSource} /> },
     { key: 'partsCount', label: 'القطع', render: (row) => <span className="font-mono-digits">{row.partsCount}</span> },
     { key: 'fileSizeBytes', label: 'الحجم', render: (row) => <span className="font-mono-digits" dir="ltr">{formatCatalogSize(row.fileSizeBytes)}</span> },
     { key: 'uploadedAt', label: 'تاريخ الرفع', render: (row) => <span className="font-mono-digits" dir="ltr">{formatCatalogDate(row.uploadedAt)}</span> },

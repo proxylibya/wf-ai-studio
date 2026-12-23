@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { CatalogStatus, TaskStatus } from '../../../shared/constants';
+import type { CatalogStatus, MetadataSource, TaskStatus } from '../../../shared/constants';
 import type { CatalogFileType } from '../domain/file-validator';
 
 export const MANUAL_CATALOG_HASH = 'manual-admin-catalog';
@@ -18,11 +18,28 @@ export interface CatalogRecord {
   fileType: CatalogFileType;
   issuedAt: Date | null;
   firstPageMetadataIncomplete: boolean;
+  headerFingerprint: string | null;
+  headerPhones: string[];
+  supplierSource: MetadataSource | null;
+  issuedAtSource: MetadataSource | null;
+  supplierWarning: string | null;
   uploadedAt: Date;
   processingError: string | null;
   deletedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface StageOneMetadataPatch {
+  supplierId: string | null;
+  supplierName?: string | null;
+  issuedAt: Date | null;
+  firstPageMetadataIncomplete: boolean;
+  headerFingerprint: string | null;
+  headerPhones: string[];
+  supplierSource: MetadataSource | null;
+  issuedAtSource: MetadataSource | null;
+  supplierWarning: string | null;
 }
 
 export interface ProcessingTaskRecord {
@@ -96,38 +113,16 @@ export function listCompletedMemoryCatalogs(limit?: number): CatalogRecord[] {
   return typeof limit === 'number' ? rows.slice(0, limit) : rows;
 }
 
-export function insertMemoryCatalogWithTask(input: CreateCatalogInput): {
-  catalog: CatalogRecord;
-  task: ProcessingTaskRecord;
-} {
+export function insertMemoryCatalogWithTask(input: CreateCatalogInput): { catalog: CatalogRecord; task: ProcessingTaskRecord } {
   const now = new Date();
   const catalog: CatalogRecord = {
-    id: crypto.randomUUID(),
-    userId: input.userId,
-    supplierId: null,
-    supplierName: null,
-    partsCount: 0,
-    status: 'uploaded',
-    fileHash: input.fileHash,
-    storedBytes: input.storedBytes,
-    originalFilename: input.originalFilename,
-    fileSizeBytes: input.fileSizeBytes,
-    fileType: input.fileType,
-    issuedAt: null,
-    firstPageMetadataIncomplete: false,
-    uploadedAt: now,
-    processingError: null,
-    deletedAt: null,
-    createdAt: now,
-    updatedAt: now,
+    id: crypto.randomUUID(), userId: input.userId, supplierId: null, supplierName: null, partsCount: 0, status: 'uploaded',
+    fileHash: input.fileHash, storedBytes: input.storedBytes, originalFilename: input.originalFilename,
+    fileSizeBytes: input.fileSizeBytes, fileType: input.fileType, issuedAt: null, firstPageMetadataIncomplete: false,
+    headerFingerprint: null, headerPhones: [], supplierSource: null, issuedAtSource: null, supplierWarning: null,
+    uploadedAt: now, processingError: null, deletedAt: null, createdAt: now, updatedAt: now,
   };
-  const task: ProcessingTaskRecord = {
-    id: crypto.randomUUID(),
-    catalogId: catalog.id,
-    status: 'pending',
-    createdAt: now,
-    updatedAt: now,
-  };
+  const task: ProcessingTaskRecord = { id: crypto.randomUUID(), catalogId: catalog.id, status: 'pending', createdAt: now, updatedAt: now };
   memoryCatalogs.set(catalog.id, catalog);
   memoryTasks.set(task.id, task);
   return { catalog, task };
@@ -202,10 +197,37 @@ export function markMemoryCatalogProcessing(catalogId: string): void {
   }
 }
 
+export function saveMemoryStageOneMetadata(catalogId: string, patch: StageOneMetadataPatch): void {
+  const cat = memoryCatalogs.get(catalogId);
+  if (!cat || cat.deletedAt !== null) return;
+  memoryCatalogs.set(catalogId, {
+    ...cat,
+    supplierId: patch.supplierId,
+    supplierName: patch.supplierName !== undefined ? patch.supplierName : cat.supplierName,
+    issuedAt: patch.issuedAt,
+    firstPageMetadataIncomplete: patch.firstPageMetadataIncomplete,
+    headerFingerprint: patch.headerFingerprint,
+    headerPhones: patch.headerPhones,
+    supplierSource: patch.supplierSource,
+    issuedAtSource: patch.issuedAtSource,
+    supplierWarning: patch.supplierWarning,
+    updatedAt: new Date(),
+  });
+}
+
 export function completeMemoryExtractionTask(
   taskId: string,
   catalogId: string,
-  meta: { supplierId: string | null; issuedAt: Date | null; firstPageMetadataIncomplete: boolean },
+  meta: {
+    supplierId: string | null;
+    issuedAt: Date | null;
+    firstPageMetadataIncomplete: boolean;
+    headerFingerprint?: string | null;
+    headerPhones?: string[];
+    supplierSource?: MetadataSource | null;
+    issuedAtSource?: MetadataSource | null;
+    supplierWarning?: string | null;
+  },
 ): void {
   const now = new Date();
   const task = memoryTasks.get(taskId);
@@ -218,6 +240,11 @@ export function completeMemoryExtractionTask(
       supplierId: meta.supplierId,
       issuedAt: meta.issuedAt,
       firstPageMetadataIncomplete: meta.firstPageMetadataIncomplete,
+      headerFingerprint: meta.headerFingerprint !== undefined ? meta.headerFingerprint : cat.headerFingerprint,
+      headerPhones: meta.headerPhones ?? cat.headerPhones,
+      supplierSource: meta.supplierSource !== undefined ? meta.supplierSource : cat.supplierSource,
+      issuedAtSource: meta.issuedAtSource !== undefined ? meta.issuedAtSource : cat.issuedAtSource,
+      supplierWarning: meta.supplierWarning !== undefined ? meta.supplierWarning : cat.supplierWarning,
       processingError: null,
       updatedAt: now,
     });
@@ -265,4 +292,3 @@ export function softDeleteExpiredMemoryCatalogs(cutoff: Date, now: Date = new Da
   }
   return deleted;
 }
-

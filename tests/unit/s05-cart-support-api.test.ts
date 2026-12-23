@@ -31,17 +31,19 @@ function seedActiveCatalogAndParts(count: number): { activeIds: string[]; delete
   globalThis.__wafarSuppliers?.clear();
   globalThis.__wafarCatalogs?.clear();
   globalThis.__wafarParts?.clear();
-  globalThis.__wafarSuppliers?.set(supId, { id: supId, name: 'الوفاق', mergedIntoId: null, createdAt: now, updatedAt: now });
+  globalThis.__wafarSuppliers?.set(supId, { id: supId, name: 'الوفاق', mergedIntoId: null, headerFingerprints: [], phones: [], createdAt: now, updatedAt: now });
   globalThis.__wafarCatalogs?.set(catActive, {
     id: catActive, userId: 'merchant-1', supplierId: supId, supplierName: 'الوفاق', partsCount: count,
     status: 'completed', fileHash: 'ha', storedBytes: 'ka', originalFilename: 'active.xlsx',
     fileSizeBytes: 1024, fileType: 'Excel', issuedAt: now, firstPageMetadataIncomplete: false,
+    headerFingerprint: null, headerPhones: [], supplierSource: null, issuedAtSource: null, supplierWarning: null,
     uploadedAt: now, processingError: null, deletedAt: null, createdAt: now, updatedAt: now,
   });
   globalThis.__wafarCatalogs?.set(catDeleted, {
     id: catDeleted, userId: 'merchant-1', supplierId: supId, supplierName: 'الوفاق', partsCount: 1,
     status: 'completed', fileHash: 'hd', storedBytes: 'kd', originalFilename: 'deleted.xlsx',
     fileSizeBytes: 1024, fileType: 'Excel', issuedAt: now, firstPageMetadataIncomplete: false,
+    headerFingerprint: null, headerPhones: [], supplierSource: null, issuedAtSource: null, supplierWarning: null,
     uploadedAt: now, processingError: null, deletedAt: now, createdAt: now, updatedAt: now,
   });
 

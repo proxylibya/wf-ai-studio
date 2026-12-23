@@ -20,6 +20,9 @@ export function toCatalogItemDto(row: CatalogRecord): CatalogItemDto {
     partsCount: row.partsCount,
     issuedAt: row.issuedAt ? row.issuedAt.toISOString() : null,
     firstPageMetadataIncomplete: row.firstPageMetadataIncomplete,
+    supplierSource: row.supplierSource,
+    issuedAtSource: row.issuedAtSource,
+    supplierWarning: row.supplierWarning,
     uploadedAt: row.uploadedAt.toISOString(),
     processingError: row.processingError,
   };

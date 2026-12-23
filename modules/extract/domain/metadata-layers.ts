@@ -1,4 +1,4 @@
-import { normalizeArabicSearchKey, normalizeDigitsAndSpaces } from './text-quality';
+import { hasControlOrPuaChars, normalizeArabicSearchKey, normalizeDigitsAndSpaces } from './text-quality';
 import type { PdfDocumentMetadata, RawExtractedPage } from './types';
 
 const ARABIC_MONTHS: Record<string, number> = {
@@ -7,8 +7,9 @@ const ARABIC_MONTHS: Record<string, number> = {
 };
 
 const HEADER_HINTS = [
-  'رقم الصنف', 'اسم الصنف', 'الرقم الاصلي', 'البيان', 'المادة',
-  'الشركة', 'السعر', 'نقدي', 'مصرف', 'item', 'price',
+  'رقم الصنف', 'رمز الصنف', 'اسم الصنف', 'الرقم الاصلي', 'الرقم التجاري',
+  'البيان', 'المادة', 'الشركة', 'النوع', 'السعر', 'سعر البيع', 'سعر الخاص',
+  'نقدي', 'مصرف', 'item', 'price',
 ];
 
 const GENERIC_TITLE_PATTERNS: RegExp[] = [
@@ -28,7 +29,10 @@ const ADDRESS_HINT_RE = /(?:^|\s)(?:شارع|طريق|منطقه|منطقة|حي
 const COMPANY_PREFIX_RE = /(?:شركة|مؤسسة|مكتب|معرض|توكيل|الوكيل|محل|لقطع\s*غيار|لاستيراد|لإستيراد)/;
 
 export function looksLikeTableHeader(line: string): boolean {
-  const key = normalizeArabicSearchKey(line);
+  const key = normalizeArabicSearchKey(line)
+    .replace(/االصل/g, 'الاصلي')
+    .replace(/الاصليي/g, 'الاصلي')
+    .replace(/كة\s+الش|الش\s+كة|الش\s+ركة/g, 'الشركه');
   let hits = 0;
   for (const hint of HEADER_HINTS) {
     if (key.includes(normalizeArabicSearchKey(hint))) hits += 1;
@@ -37,16 +41,34 @@ export function looksLikeTableHeader(line: string): boolean {
 }
 
 export function isGenericDocumentTitle(line: string): boolean {
-  const strippedBrandTail = normalizeArabicSearchKey(line)
+  const strippedBrand = normalizeArabicSearchKey(line)
+    .replace(/^[a-z0-9/_-]{2,20}\s+(?=[\u0600-\u06ff])/i, '')
     .replace(/[-–—|]+\s*[a-z0-9\s/_]{1,24}$/i, '')
     .replace(/[:：\-–—]+/g, ' ')
     .trim();
-  if (!strippedBrandTail) return true;
-  return GENERIC_TITLE_PATTERNS.some((pattern) => pattern.test(strippedBrandTail));
+  if (!strippedBrand) return true;
+  return GENERIC_TITLE_PATTERNS.some((pattern) => pattern.test(strippedBrand));
+}
+
+const LIBYAN_PHONE_GLOBAL_RE = /(?:\+?218[-\s]?|0)(?:9[1-5]|21|61|51|71|23|24|25)[-\s]?\d{3}[-\s]?\d{4}/g;
+
+export function extractLibyanPhonesFromText(text: string): string[] {
+  const normalized = normalizeDigitsAndSpaces(text);
+  const found = new Set<string>();
+  const matches = normalized.match(LIBYAN_PHONE_GLOBAL_RE) ?? [];
+  for (const m of matches) {
+    const digits = m.replace(/\D/g, '');
+    if (digits.startsWith('218') && digits.length === 12) {
+      found.add(`+${digits}`);
+    } else if (digits.startsWith('0') && digits.length === 10) {
+      found.add(`+218${digits.slice(1)}`);
+    }
+  }
+  return [...found];
 }
 
 export function hasGarbledOrReversedArabic(text: string): boolean {
-  return GARBLED_CHARS_RE.test(text) || REVERSED_ARABIC_TA_MARBUTA_RE.test(text);
+  return hasControlOrPuaChars(text) || GARBLED_CHARS_RE.test(text) || REVERSED_ARABIC_TA_MARBUTA_RE.test(text);
 }
 
 export function isPlausibleIssueDate(date: Date): boolean {
@@ -85,13 +107,14 @@ export function stripSupplierNoise(line: string): string {
     .replace(/\b\d{1,2}[-/]\d{1,2}[-/]20\d{2}\b/g, '')
     .replace(/\+?218[-\s]?\d[\d\s-]{6,}/g, '')
     .replace(/\b0?9[1-5][-\s]?\d{3}[-\s]?\d{4}\b/g, '')
+    .replace(/^(?:[A-Z0-9]{1,4}\s+)(?=(?:شركة|مؤسسة|مكتب|معرض|توكيل|الشركة)\b)/, '')
     .replace(/^(?:المور[دّ]|الشركة\s*الموردة|اسم\s*الشركة)\s*[:：-]\s*/i, '')
     .replace(/(?:\s+[-–—|]|[-–—|]\s+)\s*(?:فرع|طرابلس|بنغازي|مصرات[ةه]|البيضاء|الزاوي[ةه]|سبها|زليتن|الخمس|السواني|السرّ?اج|هاتف|تليفون|جوال|موبايل|إصدار|اصدار|قائم[ةه]|كشف|نشر[ةه]|فهرس|كتالوج|عرض|اسعار|أسعار|سعر|يناير|فبراير|مارس|ابريل|أبريل|مايو|يونيو|يوليو|اغسطس|أغسطس|سبتمبر|اكتوبر|أكتوبر|نوفمبر|ديسمبر|tel|phone|mob|page|صفح[ةه]|[+\d][\d\s-]*|[A-Za-z0-9/_]{1,12})(?:\s|$).*$/i, '')
     .replace(/\s*[-–—|]\s*$/, '')
     .trim();
 }
 
-const PARTS_BRAND_ONLY_RE = /^(?:mobis|mando|hi-?q|oem|kjc|han-?auto|korea|china|japan|germany|taiwan|aisin|denso|bosch|valeo|ngk|gates|dayco|genuine|original)$/i;
+const PARTS_BRAND_ONLY_RE = /^(?:mobis|mando|hi-?q|oem|kjc|z-?pro|ktf|han-?auto|hanjin|gmb|ctr|btx|gold|dl|ls|hsc|kfm|jrc|mido|tcic|npr|kpr|ypr|nab|atc|beba|hyc|mgz|bnb|carst|dongel|doowoon|doohap|korea|china|japan|germany|taiwan|aisin|denso|bosch|valeo|ngk|gates|dayco|genuine|original|sp\d{3,4}|ne|zr)$/i;
 
 function isLikelyAddressOrNoise(cleaned: string, rawLine: string): boolean {
   if (hasGarbledOrReversedArabic(rawLine) || hasGarbledOrReversedArabic(cleaned)) return true;
@@ -107,6 +130,7 @@ function isLikelyAddressOrNoise(cleaned: string, rawLine: string): boolean {
     if (PHONE_SEQ_RE.test(rawLine) && withoutCities.length < 5) {
       return true;
     }
+    if (/^[A-Za-z0-9_-]{2,8}$/.test(cleaned)) return true;
   }
   return !/[\u0600-\u06ff]{2,}|[A-Za-z]{3,}/.test(cleaned);
 }
@@ -174,17 +198,19 @@ export function extractFromFilenameFallback(filename: string | undefined): {
   const withoutHashes = base
     .replace(/[_-][0-9a-f]{8}(?:-[0-9a-f]{4}){0,4}$/i, '')
     .replace(/[_-][0-9a-f]{6,}$/i, '')
-    .replace(/_/g, ' ')
     .trim();
-  const issuedAt = parseIssueDateFromText(withoutHashes);
+  const issuedAt = parseIssueDateFromText(withoutHashes.replace(/_/g, '-'));
   const nameOnly = withoutHashes
+    .replace(/_/g, ' ')
     .replace(/\b20\d{2}[-/_. ]\d{1,2}[-/_. ]\d{1,2}\b/g, ' ')
     .replace(/\b\d{1,2}[-/_. ]\d{1,2}[-/_. ]20\d{2}\b/g, ' ')
+    .replace(/^(?:قائم[ةه]|كشف|جدول|نشر[ةه]|عرض|ملف|تقرير)\s+(?:ال)?(?:اسعار|أسعار|اصناف|أصناف|مواد|قطع)\s+(?=[\u0600-\u06ff]{3,})/, '')
     .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\s+(?:كامل|محدث|نهائي|جديد|عام|شامل)$/g, '')
     .trim();
   const hasArabic = /[\u0600-\u06ff]{3,}/.test(nameOnly);
-  const hasUpperCode = /\b[A-Z][A-Z0-9-]{2,}\b/.test(nameOnly);
-  if (!hasArabic && !hasUpperCode) return { supplier: null, issuedAt };
+  if (!hasArabic) return { supplier: null, issuedAt };
   const checked = validateSupplierCandidate(nameOnly);
   return { supplier: checked.valid, issuedAt };
 }

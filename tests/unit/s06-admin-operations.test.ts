@@ -74,11 +74,12 @@ function seedCatalogAndPart(userId: string, opts: { storedKey: string; filename:
   const catId = crypto.randomUUID();
   const partId = crypto.randomUUID();
   const now = new Date();
-  globalThis.__wafarSuppliers?.set(supId, { id: supId, name: 'الهدى', mergedIntoId: null, createdAt: now, updatedAt: now });
+  globalThis.__wafarSuppliers?.set(supId, { id: supId, name: 'الهدى', mergedIntoId: null, headerFingerprints: [], phones: [], createdAt: now, updatedAt: now });
   globalThis.__wafarCatalogs?.set(catId, {
     id: catId, userId, supplierId: supId, supplierName: 'الهدى', partsCount: 1,
     status: 'completed', fileHash: `hash-${catId}`, storedBytes: opts.storedKey, originalFilename: opts.filename,
     fileSizeBytes: opts.sizeBytes, fileType: 'Excel', issuedAt: now, firstPageMetadataIncomplete: false,
+    headerFingerprint: null, headerPhones: [], supplierSource: null, issuedAtSource: null, supplierWarning: null,
     uploadedAt: now, processingError: null, deletedAt: null, createdAt: now, updatedAt: now,
   });
   globalThis.__wafarParts?.set(partId, {
@@ -250,8 +251,8 @@ describe('S06 suppliers merge, manual parts, settings, and append-only audit log
     const now = new Date();
     const s1 = crypto.randomUUID();
     const s2 = crypto.randomUUID();
-    globalThis.__wafarSuppliers?.set(s1, { id: s1, name: 'البركة', mergedIntoId: null, createdAt: now, updatedAt: now });
-    globalThis.__wafarSuppliers?.set(s2, { id: s2, name: 'البركة الدولي', mergedIntoId: null, createdAt: now, updatedAt: now });
+    globalThis.__wafarSuppliers?.set(s1, { id: s1, name: 'البركة', mergedIntoId: null, headerFingerprints: [], phones: [], createdAt: now, updatedAt: now });
+    globalThis.__wafarSuppliers?.set(s2, { id: s2, name: 'البركة الدولي', mergedIntoId: null, headerFingerprints: [], phones: [], createdAt: now, updatedAt: now });
 
     const mergeRes = await mergeSuppliersRoute(
       new NextRequest('http://localhost:3000/api/admin/suppliers/merge', {

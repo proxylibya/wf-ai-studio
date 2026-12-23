@@ -28,6 +28,8 @@ const MEASURED_05_BASELINE: BaselineComparisonDto = {
 const HARD_ANOMALY_FLAGS = new Set([
   'MISSING_ITEM_NUMBER',
   'MISSING_PRICE',
+  'INVALID_OEM_SPEC',
+  'SUSPICIOUS_ZERO_OR_DUMMY_PRICE',
   'PRICE_RATIO_ANOMALY',
   'FOREIGN_CURRENCY',
   'LOW_CONFIDENCE',
@@ -109,6 +111,8 @@ function buildMetadataDto(
     issuedAtSource: meta.issuedAtSource ?? null,
     supplierWarning: meta.supplierWarning ?? null,
     headerImageDetected: Boolean(meta.headerImageDetected),
+    headerFingerprint: meta.headerFingerprint ?? null,
+    headerPhones: meta.headerPhones ?? [],
   };
 }
 

@@ -33,7 +33,7 @@
 | `PAGE_SIZE_OPTIONS` | `20` \| `50` \| `100` (الافتراضي 20؛ التغيير يعيد للصفحة الأولى) |
 | `LIMITS` | `MAX_FILE_BYTES=104857600` (يُعرض «100MB»), `MONTHLY_UPLOADS=50`, `ACTIVE_CATALOGS=300`, `ADMIN_MONTHLY_OVERRIDE=500`, `ADMIN_ACTIVE_OVERRIDE=1500`, `CART_MAX=99`, `RETENTION_DAYS=90`, `LOCK_MINUTES=15`, `LOCK_MAX_ATTEMPTS=5` |
 | `TEXT_QUALITY_THRESHOLD` | عتبة بوابة جودة النص (`D-012`/`D-085`): حد أدنى 20 محرفًا صالحًا، حد أقصى 15% محارف غريبة، حد أدنى 65% محارف صالحة، وحد أقصى 25% محارف تالفة بين الحروف غير اللاتينية |
-| `MetadataSource` | مصدر استخلاص المورد أو تاريخ الإصدار: `first-page-text` \| `header-image-ocr` \| `footer-scan` \| `pdf-info` \| `filename-fallback` \| `manual-override` |
+| `MetadataSource` | مصدر استخلاص المورد أو تاريخ الإصدار: `header-fingerprint` \| `phone-match` \| `first-page-text` \| `header-image-ocr` \| `footer-scan` \| `pdf-info` \| `filename-fallback` \| `manual-override` |
 | `EXTRACTION_LIMITS` | حدود الاستخراج للملف الواحد (`D-085`): 1000 صفحة، 50000 صف مستخرج، 50 صفحة حد دفعة OCR السحابية، وتزامن 2 صفحة |
 | `OtpPurpose` | `signup` \| `password-reset` — غرض رمز OTP |
 | `SessionScope` | `merchant` أو `admin` — نطاق الجلسة يفصل منطقة الأدمن عن منطقة التاجر |
@@ -55,15 +55,18 @@
 | `revokeAllSessions` | auth | إبطال كل جلسات الحساب |
 | `computeFileHash` | catalogs | هاش بايتات الملف |
 | `checkQuota` | catalogs | فحص الحصة الشهرية والنشطة قبل الرفع |
-| `extractFirstPageMetadata` | extract | اسم المورد + تاريخ الإصدار من أول صفحة عبر منظومة 6 طبقات |
+| `extractFirstPageMetadata` | extract | اسم المورد + تاريخ الإصدار من أول صفحة عبر منظومة الطبقات (`0–5`) |
+| `extractStageOneMetadata` / `inspectPdfHeaderSignals` | extract | المرحلة 1 السريعة: فحص الترويسة العلوية، بصمة البانر `headerFingerprint`، الهواتف النصية، التذييل، و`pdfInfo` قبل OCR للجدول |
 | `cropPdfHeaderFooterPdf` / `extractPdfPageSlice` / `extractPdfDocMetadata` | extract | قص ترويسة وتذييل الصفحة الأولى وتقطيع الصفحات وقراءة بيانات PDF Info |
 | `extractParts` | extract | استخراج صفوف الجداول من Excel/PDF/Word |
 | `normalizeColumns` | extract | توجيه كل قيمة إلى عمودها الأساسي تلقائيًا (بلا مطابقة يدوية) |
 | `disentangleNormalizedRow` / `disentangleForPersistence` | extract | تفكيك الصف المطبّع واستخراج OEM والموديل الليبي والملاحظات التقنية للمختبر ومسار الحفظ الحي |
+| `isValidExplicitOem` | extract | التحقق الصارم من قيم عمود الرقم الأصلي ورفض المواصفات والألوان والمقاسات والماركات |
 | `joinWrappedCellLines` | extract | إعادة دمج أسطر الخلايا الملتفة والرموز المنكسرة بين السطور دون مسافات زائدة |
 | `deduplicateRows` | extract | إزالة التكرار: ملف + صفحة + سطر |
 | `normalizeSupplierName` | suppliers | توحيد المسافات، حذف ترقيم طرفي، حذف «شركة/مؤسسة» و«للبيع» — لا يدمج موردين |
 | `upsertSupplierByName` | suppliers | إيجاد أو إنشاء سجل مورد باسمه المطبّع لربطه بالكتالوج في F05 |
+| `matchSupplierByFingerprintOrPhones` / `linkSupplierIdentitySignals` | suppliers | مطابقة المورد عبر بصمة بانر الترويسة أو أرقام هواتف الصفحة الأولى وربط الإشارات عند تأكيد الأدمن (الطبقة 0) |
 | `splitCarModelFromName` | parts | فصل موديل السيارة من اسم الصنف؛ السنوات تبقى داخل الاسم |
 | `assignFamily` | parts | إسناد القطعة لعائلة من `PART_FAMILIES` |
 | `normalizePrice` | parts | قراءة المبلغ/المبلغين وتسميتهما وتعيين الأساسي |

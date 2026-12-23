@@ -36,19 +36,21 @@ function seedFixtureData() {
 
   globalThis.__wafarUsersById?.set('u1', { id: 'u1', fullName: 'تاجر نشط', phone: '+218911111111', city: 'طرابلس', shopName: null, role: 'merchant', status: 'active', deletedAt: null });
   globalThis.__wafarUsersById?.set('u2', { id: 'u2', fullName: 'تاجر محظور', phone: '+218912222222', city: 'بنغازي', shopName: null, role: 'merchant', status: 'blocked', deletedAt: null });
-  globalThis.__wafarSuppliers?.set(supA, { id: supA, name: 'المدار', mergedIntoId: null, createdAt: now, updatedAt: now });
-  globalThis.__wafarSuppliers?.set(supB, { id: supB, name: 'النخبة', mergedIntoId: null, createdAt: now, updatedAt: now });
+  globalThis.__wafarSuppliers?.set(supA, { id: supA, name: 'المدار', mergedIntoId: null, headerFingerprints: [], phones: [], createdAt: now, updatedAt: now });
+  globalThis.__wafarSuppliers?.set(supB, { id: supB, name: 'النخبة', mergedIntoId: null, headerFingerprints: [], phones: [], createdAt: now, updatedAt: now });
 
   globalThis.__wafarCatalogs?.set(catDone, {
     id: catDone, userId: 'u1', supplierId: supA, supplierName: 'المدار', partsCount: 3,
     status: 'completed', fileHash: 'h1', storedBytes: 'k1', originalFilename: 'almadar.xlsx',
     fileSizeBytes: 1024, fileType: 'Excel', issuedAt: now, firstPageMetadataIncomplete: false,
+    headerFingerprint: null, headerPhones: [], supplierSource: null, issuedAtSource: null, supplierWarning: null,
     uploadedAt: now, processingError: null, deletedAt: null, createdAt: now, updatedAt: now,
   });
   globalThis.__wafarCatalogs?.set(catFailed, {
     id: catFailed, userId: 'u1', supplierId: supB, supplierName: 'النخبة', partsCount: 0,
     status: 'failed', fileHash: 'h2', storedBytes: 'k2', originalFilename: 'failed.pdf',
     fileSizeBytes: 1024, fileType: 'PDF', issuedAt: null, firstPageMetadataIncomplete: true,
+    headerFingerprint: null, headerPhones: [], supplierSource: null, issuedAtSource: null, supplierWarning: null,
     uploadedAt: now, processingError: 'خطأ', deletedAt: null, createdAt: now, updatedAt: now,
   });
 

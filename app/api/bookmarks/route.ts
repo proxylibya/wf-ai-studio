@@ -23,13 +23,13 @@ function buildCartItem(
     id: record.id,
     partId: part.id,
     catalogId: part.catalogId,
-    supplierId: part.supplierId,
+    supplierId: part.supplierId ?? '',
     itemNumber: part.itemNumber,
     itemName: part.itemName,
     carModel: part.carModel,
     originalNumber: part.originalNumber,
     type: part.type,
-    supplierName: supplierNames.get(part.supplierId) ?? 'غير محدد',
+    supplierName: part.supplierId ? (supplierNames.get(part.supplierId) ?? 'غير محدد') : 'غير محدد',
     family: part.family,
     createdAt: record.createdAt.toISOString(),
   };
@@ -41,7 +41,8 @@ export async function GET(req: NextRequest) {
 
   const records = await listBookmarks(auth.user.id);
   const summaries = await getPartsByIds(records.map((r) => r.partId));
-  const supplierNames = await getSupplierNames(summaries.map((s) => s.supplierId));
+  const supplierIds = summaries.map((s) => s.supplierId).filter((id): id is string => id !== null);
+  const supplierNames = await getSupplierNames(supplierIds);
   const partMap = new Map(summaries.map((s) => [s.id, s]));
 
   const items: BookmarkPartItemDto[] = [];

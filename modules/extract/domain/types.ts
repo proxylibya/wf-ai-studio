@@ -30,6 +30,8 @@ export interface ExtractFileInput {
   ocrRunner?: OcrRunner;
   headerMetadataOcrRunner?: HeaderMetadataOcrRunner;
   legacyConverter?: LegacyOfficeConverter;
+  matchedSupplierName?: string | null;
+  matchedSupplierSource?: 'header-fingerprint' | 'phone-match' | null;
   onOcrProgress?: (done: number, total: number) => void;
   ocrDeadlineMs?: number;
 }
@@ -44,10 +46,14 @@ export interface PdfDocumentMetadata {
 export interface RawExtractedPage {
   pageNumber: number;
   lines: string[];
+  rawLines?: string[] | undefined;
   footerLines?: string[] | undefined;
   rows: string[][];
   usedOcr: boolean;
   hasHeaderImage?: boolean | undefined;
+  headerGarbled?: boolean | undefined;
+  headerFingerprint?: string | null | undefined;
+  headerPhones?: string[] | undefined;
   rawRowTexts?: string[] | undefined;
   mergedCounts?: number[] | undefined;
   sourceRowNumbersList?: number[][] | undefined;
@@ -57,12 +63,19 @@ export interface RawExtractedPage {
 
 export interface ExtractedCatalogData {
   pages: RawExtractedPage[];
-  engineUsed?: 'python-docling-paddleocr' | 'ts-v2-geometric' | undefined;
+  engineUsed?: 'python-pdfplumber-paddleocr' | 'python-docling-paddleocr' | 'ts-v2-geometric' | undefined;
   filename?: string | undefined;
   pdfInfo?: PdfDocumentMetadata | null | undefined;
   headerSupplierOverride?: string | null | undefined;
   headerIssuedAtOverride?: string | null | undefined;
   headerMetadataConfidence?: number | undefined;
+  headerFingerprint?: string | null | undefined;
+  headerPhones?: string[] | undefined;
+  headerGarbled?: boolean | undefined;
+  hasHeaderImage?: boolean | undefined;
+  matchedSupplierId?: string | null | undefined;
+  matchedSupplierName?: string | null | undefined;
+  matchedSupplierSource?: 'header-fingerprint' | 'phone-match' | null | undefined;
 }
 
 export interface FirstPageMetadata {
@@ -75,6 +88,9 @@ export interface FirstPageMetadata {
   issuedAtSource?: MetadataSource | null | undefined;
   supplierWarning?: string | null | undefined;
   headerImageDetected?: boolean | undefined;
+  headerGarbled?: boolean | undefined;
+  headerFingerprint?: string | null | undefined;
+  headerPhones?: string[] | undefined;
   rejectedTitleCandidate?: string | null | undefined;
 }
 

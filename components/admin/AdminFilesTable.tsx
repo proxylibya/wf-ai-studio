@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
-import { AlertTriangle, Edit3, RefreshCw, Trash2 } from 'lucide-react';
+import { Edit3, RefreshCw, Trash2 } from 'lucide-react';
 import { useAdminTable } from '../../hooks/use-admin-table';
 import {
   deleteAdminFileRequest,
@@ -13,6 +13,7 @@ import { formatCatalogDate, formatCatalogSize } from '../../lib/format-catalog';
 import type { AdminCatalogItemDto, AdminUpdateCatalogMetadataRequest } from '../../shared/contracts/index';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
 import { AdminFileMetadataDialog } from './AdminFileMetadataDialog';
+import { AdminFileSupplierCell } from './AdminFileSupplierCell';
 
 const STATUS_AR: Record<AdminCatalogItemDto['status'], string> = {
   uploaded: 'مرفوع',
@@ -57,20 +58,6 @@ function FileRowActions(props: {
   );
 }
 
-function SupplierMetaCell({ row }: { row: AdminCatalogItemDto }) {
-  return (
-    <div className="space-y-0.5">
-      <div className="flex items-center gap-1">
-        {row.firstPageMetadataIncomplete ? <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-label="بيانات ناقصة" /> : null}
-        <span>{row.supplierName ?? 'غير محدد'}</span>
-      </div>
-      <div className="text-[11px] font-mono-digits text-slate-500 dark:text-slate-400" dir="ltr">
-        {row.issuedAt ?? 'تاريخ غير محدد'}
-      </div>
-    </div>
-  );
-}
-
 function buildFileColumns(actions: {
   confirmId: string | null;
   busyId: string | null;
@@ -82,7 +69,7 @@ function buildFileColumns(actions: {
   return [
     { key: 'originalFilename', label: 'الملف', render: (r) => <span className="font-medium">{r.originalFilename}</span> },
     { key: 'ownerName', label: 'التاجر', render: (r) => <span>{r.ownerName}</span> },
-    { key: 'supplierName', label: 'المورد / الإصدار', render: (r) => <SupplierMetaCell row={r} /> },
+    { key: 'supplierName', label: 'المورد / الإصدار', render: (r) => <AdminFileSupplierCell row={r} /> },
     { key: 'fileSizeBytes', label: 'الحجم', render: (r) => <span className="font-mono-digits text-xs">{formatCatalogSize(r.fileSizeBytes)}</span> },
     { key: 'partsCount', label: 'القطع', render: (r) => <span className="font-mono-digits">{r.partsCount}</span> },
     { key: 'status', label: 'الحالة', render: (r) => <span>{STATUS_AR[r.status]}</span> },

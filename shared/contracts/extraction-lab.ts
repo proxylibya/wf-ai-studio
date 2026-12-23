@@ -3,7 +3,11 @@ import { METADATA_SOURCES } from '../constants';
 
 export const MetadataSourceSchema = z.enum(METADATA_SOURCES);
 
-export const ExtractionEngineKindSchema = z.enum(['python-docling-paddleocr', 'ts-v2-geometric']);
+export const ExtractionEngineKindSchema = z.enum([
+  'python-pdfplumber-paddleocr',
+  'python-docling-paddleocr',
+  'ts-v2-geometric',
+]);
 export type ExtractionEngineKind = z.infer<typeof ExtractionEngineKindSchema>;
 
 export const ExtractionFlagCodeSchema = z.enum([
@@ -13,11 +17,14 @@ export const ExtractionFlagCodeSchema = z.enum([
   'TECHNICAL_NOTES_EXTRACTED',
   'MISSING_ITEM_NUMBER',
   'MISSING_OEM',
+  'INVALID_OEM_SPEC',
   'MISSING_CAR_MODEL',
   'MISSING_PRICE',
+  'SUSPICIOUS_ZERO_OR_DUMMY_PRICE',
   'PRICE_RATIO_ANOMALY',
   'FOREIGN_CURRENCY',
   'SUPPLIER_HEADER_IMAGE_ONLY',
+  'SUPPLIER_HEADER_PUA_GARBLED',
   'SUPPLIER_TITLE_REJECTED',
   'LOW_CONFIDENCE',
 ]);
@@ -67,6 +74,8 @@ export const ExtractionMetadataDtoSchema = z.object({
   issuedAtSource: MetadataSourceSchema.nullable().optional(),
   supplierWarning: z.string().nullable(),
   headerImageDetected: z.boolean(),
+  headerFingerprint: z.string().nullable().optional(),
+  headerPhones: z.array(z.string()).optional(),
 });
 export type ExtractionMetadataDto = z.infer<typeof ExtractionMetadataDtoSchema>;
 

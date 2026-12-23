@@ -5,6 +5,8 @@ export interface SupplierRecord {
   id: string;
   name: string;
   mergedIntoId: string | null;
+  headerFingerprints: string[];
+  phones: string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -46,11 +48,54 @@ export function upsertMemorySupplier(name: string): SupplierRecord {
     id: crypto.randomUUID(),
     name,
     mergedIntoId: null,
+    headerFingerprints: [],
+    phones: [],
     createdAt: now,
     updatedAt: now,
   };
   memorySuppliers.set(created.id, created);
   return created;
+}
+
+export function matchMemorySupplierBySignals(input: {
+  headerFingerprint?: string | null | undefined;
+  headerPhones?: string[] | undefined;
+}): { supplier: SupplierRecord; source: 'header-fingerprint' | 'phone-match' } | null {
+  const active = [...memorySuppliers.values()].filter((s) => s.mergedIntoId === null);
+  if (input.headerFingerprint) {
+    const fpMatch = active.find((s) => s.headerFingerprints.includes(input.headerFingerprint ?? ''));
+    if (fpMatch) return { supplier: fpMatch, source: 'header-fingerprint' };
+  }
+  const phones = (input.headerPhones ?? []).filter((p) => p.length >= 9);
+  if (phones.length > 0) {
+    const phoneMatches = active.filter((s) => s.phones.some((sp) => phones.includes(sp)));
+    if (phoneMatches.length === 1 && phoneMatches[0]) {
+      return { supplier: phoneMatches[0], source: 'phone-match' };
+    }
+  }
+  return null;
+}
+
+export function linkMemorySupplierSignals(
+  supplierId: string,
+  input: { headerFingerprint?: string | null | undefined; headerPhones?: string[] | undefined },
+): SupplierRecord | null {
+  const row = memorySuppliers.get(supplierId);
+  if (!row || row.mergedIntoId !== null) return null;
+  const nextFps = new Set(row.headerFingerprints);
+  if (input.headerFingerprint) nextFps.add(input.headerFingerprint);
+  const nextPhones = new Set(row.phones);
+  for (const phone of input.headerPhones ?? []) {
+    if (phone.trim().length >= 9) nextPhones.add(phone.trim());
+  }
+  const updated: SupplierRecord = {
+    ...row,
+    headerFingerprints: [...nextFps],
+    phones: [...nextPhones],
+    updatedAt: new Date(),
+  };
+  memorySuppliers.set(supplierId, updated);
+  return updated;
 }
 
 export function sortAndPaginateSuppliers(
@@ -102,6 +147,12 @@ export function mergeMemorySuppliers(sourceId: string, targetId: string): boolea
     return false;
   }
   const now = new Date();
+  memorySuppliers.set(targetId, {
+    ...target,
+    headerFingerprints: [...new Set([...target.headerFingerprints, ...source.headerFingerprints])],
+    phones: [...new Set([...target.phones, ...source.phones])],
+    updatedAt: now,
+  });
   memorySuppliers.set(sourceId, { ...source, mergedIntoId: targetId, updatedAt: now });
   const catalogMap = readGlobalMap<MemoryCatalogRef>('__wafarCatalogs');
   for (const [id, cat] of catalogMap.entries()) {

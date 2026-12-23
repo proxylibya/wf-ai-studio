@@ -1,6 +1,11 @@
 import { getEnv, hasExplicitDatabaseUrl, isMemoryFallbackExplicitlyDisabled } from './env';
 import type { Logger } from './logger';
 
+declare global {
+  var __wafarPreviewFallbackLogged: boolean | undefined;
+  var __wafarFallbackOpsWarned: Set<string> | undefined;
+}
+
 const AI_STUDIO_PREVIEW_URL_RE = /^https:\/\/ais-(?:dev|pre)-/;
 
 function isAiStudioPreviewWithoutDb(env: ReturnType<typeof getEnv>): boolean {
@@ -27,10 +32,26 @@ export function extractErrorMeta(err: unknown): { reason: string; code?: string 
   return { reason: String(err) };
 }
 
+function logFallbackNotice(logger: Logger, operation: string, meta: { reason: string; code?: string }): void {
+  const env = getEnv();
+  if (env.NODE_ENV === 'test' || isAiStudioPreviewWithoutDb(env)) {
+    if (!globalThis.__wafarPreviewFallbackLogged) {
+      globalThis.__wafarPreviewFallbackLogged = true;
+      logger.info('PostgreSQL/S3 unavailable in preview mode; using in-memory fallback store', { firstOperation: operation });
+    }
+    return;
+  }
+  const warned = (globalThis.__wafarFallbackOpsWarned ??= new Set<string>());
+  if (!warned.has(operation)) {
+    warned.add(operation);
+    logger.warn(`${operation} falling back to in-memory store (explicit fallback mode)`, meta);
+  }
+}
+
 export function handleRepositoryFallback(logger: Logger, operation: string, err: unknown): void {
   const meta = extractErrorMeta(err);
   if (isMemoryFallbackEnabled()) {
-    logger.warn(`${operation} falling back to in-memory store (explicit fallback mode)`, meta);
+    logFallbackNotice(logger, operation, meta);
     return;
   }
   logger.error(`${operation} failed; silent in-memory fallback is disabled`, meta);

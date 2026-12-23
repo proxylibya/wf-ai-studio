@@ -40,7 +40,7 @@ function getActiveMemoryRows(): PartSearchRawRow[] {
     if (!activeCatalogs.has(part.catalogId)) continue;
     rows.push({
       ...part,
-      supplierName: suppliersMap.get(part.supplierId)?.name ?? 'غير محدد',
+      supplierName: part.supplierId ? (suppliersMap.get(part.supplierId)?.name ?? 'غير محدد') : 'غير محدد',
     });
   }
   return rows;
@@ -51,7 +51,7 @@ function matchesQueryFilters(row: PartSearchRawRow, query: PartSearchQuery): boo
   if (query.family && row.family !== query.family) return false;
   if (query.model && row.carModel !== query.model) return false;
   if (query.type && row.type !== query.type) return false;
-  if (query.supplier.length > 0 && !query.supplier.includes(row.supplierId)) return false;
+  if (query.supplier.length > 0 && (!row.supplierId || !query.supplier.includes(row.supplierId))) return false;
   if (query.minPrice || query.maxPrice) {
     if (row.pricePrimary === null) return false;
     const price = Number(row.pricePrimary);
@@ -110,7 +110,7 @@ export function getMemoryFilterOptions(): SearchFilterOptionsDto {
   for (const row of rows) {
     if (row.carModel) modelSet.add(row.carModel);
     if (row.type) typeSet.add(row.type);
-    supplierMap.set(row.supplierId, row.supplierName);
+    if (row.supplierId) supplierMap.set(row.supplierId, row.supplierName);
   }
   return {
     models: [...modelSet].sort((a, b) => a.localeCompare(b, 'ar')),

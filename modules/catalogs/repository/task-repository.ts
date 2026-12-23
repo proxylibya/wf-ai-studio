@@ -3,14 +3,17 @@ import { getDb } from '../../../db/client';
 import { catalogs, processingTasks } from '../../../db/schema/index';
 import { handleRepositoryFallback } from '../../../shared/db-fallback';
 import { createLogger } from '../../../shared/logger';
+import type { MetadataSource } from '../../../shared/constants';
 import {
   claimMemoryPendingTask,
   completeMemoryExtractionTask,
   failMemoryTask,
   hasMemoryActiveTask,
   markMemoryCatalogProcessing,
+  saveMemoryStageOneMetadata,
   scheduleMemoryRetry,
   type ProcessingTaskRecord,
+  type StageOneMetadataPatch,
 } from './catalog-memory-store';
 
 const logger = createLogger('task-repository');
@@ -19,6 +22,11 @@ export interface ExtractionCompletionMeta {
   supplierId: string | null;
   issuedAt: Date | null;
   firstPageMetadataIncomplete: boolean;
+  headerFingerprint?: string | null;
+  headerPhones?: string[];
+  supplierSource?: MetadataSource | null;
+  issuedAtSource?: MetadataSource | null;
+  supplierWarning?: string | null;
 }
 
 export class ProcessingTaskRepository {
@@ -118,6 +126,30 @@ export class ProcessingTaskRepository {
     }
   }
 
+  async saveStageOneMetadata(catalogId: string, patch: StageOneMetadataPatch): Promise<void> {
+    const now = new Date();
+    try {
+      const db = getDb();
+      await db
+        .update(catalogs)
+        .set({
+          supplierId: patch.supplierId,
+          issuedAt: patch.issuedAt,
+          firstPageMetadataIncomplete: patch.firstPageMetadataIncomplete,
+          headerFingerprint: patch.headerFingerprint,
+          headerPhones: patch.headerPhones,
+          supplierSource: patch.supplierSource,
+          issuedAtSource: patch.issuedAtSource,
+          supplierWarning: patch.supplierWarning,
+          updatedAt: now,
+        })
+        .where(and(eq(catalogs.id, catalogId), isNull(catalogs.deletedAt)));
+    } catch (err: unknown) {
+      handleRepositoryFallback(logger, 'tasks.saveStageOneMetadata', err);
+      saveMemoryStageOneMetadata(catalogId, patch);
+    }
+  }
+
   async completeExtractionTask(
     taskId: string,
     catalogId: string,
@@ -138,6 +170,11 @@ export class ProcessingTaskRepository {
             supplierId: meta.supplierId,
             issuedAt: meta.issuedAt,
             firstPageMetadataIncomplete: meta.firstPageMetadataIncomplete,
+            ...(meta.headerFingerprint !== undefined ? { headerFingerprint: meta.headerFingerprint } : {}),
+            ...(meta.headerPhones !== undefined ? { headerPhones: meta.headerPhones } : {}),
+            ...(meta.supplierSource !== undefined ? { supplierSource: meta.supplierSource } : {}),
+            ...(meta.issuedAtSource !== undefined ? { issuedAtSource: meta.issuedAtSource } : {}),
+            ...(meta.supplierWarning !== undefined ? { supplierWarning: meta.supplierWarning } : {}),
             processingError: null,
             updatedAt: now,
           })

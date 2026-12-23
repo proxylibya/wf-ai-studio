@@ -11,7 +11,6 @@ import { DELETE as removeBookmarkRoute } from '../../app/api/bookmarks/[partId]/
 import { GET as listBookmarksRoute, POST as addBookmarkRoute } from '../../app/api/bookmarks/route';
 import { POST as uploadCatalogRoute } from '../../app/api/catalogs/upload/route';
 import { GET as searchPartsRoute } from '../../app/api/parts/search/route';
-import { claimAndProcessPendingCatalogTask } from '../../modules/catalogs/index';
 import { getEnv } from '../../shared/env';
 
 function resetSmokeStores() {
@@ -64,7 +63,10 @@ async function runMerchantSignUpAndUpload(): Promise<{ cookie: string; partId: s
 
   const uploadJson = (await uploadRes.json()) as { ok: true; data: { catalog: { id: string; status: string } } };
   expect(uploadJson.data.catalog.status).toBe('uploaded');
-  expect(await claimAndProcessPendingCatalogTask()).toBe(true);
+  const deadline = Date.now() + 5_000;
+  while (Date.now() < deadline && globalThis.__wafarCatalogs?.get(uploadJson.data.catalog.id)?.status !== 'completed') {
+    await new Promise((resolve) => setTimeout(resolve, 40));
+  }
   expect(globalThis.__wafarCatalogs?.get(uploadJson.data.catalog.id)?.status).toBe('completed');
 
   const merchantSearch = await searchPartsRoute(new NextRequest('http://localhost:3000/api/parts/search?pageSize=20', { headers: { cookie } }));
