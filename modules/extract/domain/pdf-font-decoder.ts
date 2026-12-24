@@ -60,7 +60,6 @@ const LTR_WORD_FIXES: Array<[RegExp, string]> = [
   [/(^|[\s(+/])لانتر(?=\s|$|\+)/g, '$1النترا'],
   [/مفيك/g, 'مكيف'],
   [/الرصمب/g, 'المصب'],
-  [/تغليف-موبس/g, 'تغليف-موبس'],
   [/موبج/g, 'موبس'],
   [/اتشبولة حر\s*ة\s*ار/g, 'اتشبولة حرارة'],
   [/اتشيبولة/g, 'اتشبولة'],
@@ -75,6 +74,15 @@ export function hasGarbledPrintPdfEncoding(text: string): boolean {
   return GARBLED_SIG_RE.test(text) || PUA_SIG_RE.test(text);
 }
 
+const GARBLED_OR_PUA_GLOBAL_RE = /[\u01FC-\u021E\u027A-\u02BD\u0612-\u0617\u097B-\u097D\uF220-\uF2FF]/g;
+
+export function getGarbledOrPuaRatio(text: string): number {
+  const nonWs = text.replace(/\s+/g, '');
+  if (!nonWs.length) return 0;
+  const matches = nonWs.match(GARBLED_OR_PUA_GLOBAL_RE);
+  return matches ? matches.length / nonWs.length : 0;
+}
+
 function decodePuaText(input: string): string {
   if (!PUA_SIG_RE.test(input)) return input;
   return input.replace(/[\uF220-\uF2FF]+/g, (segment) => {
@@ -87,9 +95,12 @@ function decodeBodyToken(token: string): string {
   if (!GARBLED_SIG_RE.test(token)) return token;
   const first = token[0] ?? '';
   const last = token[token.length - 1] ?? '';
+  const garbledCount = [...token].filter((ch) => ch in BODY_GLYPH_MAP).length;
+  const arabicCount = [...token].filter((ch) => ARABIC_CHAR_RE.test(ch)).length;
   const fullLtrFlipped =
     first in BODY_GLYPH_MAP &&
     ARABIC_CHAR_RE.test(last) &&
+    garbledCount >= arabicCount &&
     !/[ةاويهنر]$/.test(token) &&
     !/ار$|وز$|ني$|اك$|نفال$/.test(token);
   if (fullLtrFlipped) {

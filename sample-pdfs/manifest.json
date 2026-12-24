@@ -1,0 +1,392 @@
+{
+  "schemaVersion": "1.0",
+  "generatedAt": "2026-12-23",
+  "directory": "sample-pdfs",
+  "totalFiles": 19,
+  "removedDuplicates": [
+    {
+      "deletedPath": "public/assets/aistudio/__________________________25-6-2026_a215f8e4.pdf",
+      "duplicateOf": "public/assets/aistudio/06_a215f8e4.pdf",
+      "canonicalTarget": "sample-pdfs/06-almorjan.pdf",
+      "md5": "7342d514e129338bb011da41ddc69964",
+      "bytes": 603942,
+      "reason": "تطابق تام بالبصمة الرقمية MD5، وتم تحديث المرجع الوحيد في tests/unit/p1-table-unification.test.ts إلى 06_a215f8e4.pdf"
+    }
+  ],
+  "files": [
+    {
+      "order": 1,
+      "canonicalName": "01-alsafeer.pdf",
+      "sourceAssetPath": "public/assets/aistudio/01_b3dea7c0.pdf",
+      "originalFilename": "01.pdf",
+      "bytes": 1451323,
+      "md5": "b66c081fe5b67d5dcb2231612ce0fe9a",
+      "pages": 87,
+      "template": "B-5col-blank-middle",
+      "supplierName": "شركة السفير لاستيراد قطع غيار السيارات الكورية",
+      "printDate": "16/04/2026",
+      "phones": ["0923555614", "0918946749", "0918330511"],
+      "address": "طريق السواني شارع الكنيسة بالقرب من مسجد الرحمة",
+      "columns": ["رقم الصنف", "البيان", "", "", "سعر البيع"],
+      "keyChallenges": [
+        "عمودان وسطان بدون عناوين",
+        "اختلاط الرقم الأصلي بقيم LEFT/RIGHT/UP/DOWN/LH+RH/L+R/STD/FR=RR ومقاسات السيور والأبعاد ورمز المحرك 4A202",
+        "عناوين أقسام داخل نفس الجدول"
+      ]
+    },
+    {
+      "order": 2,
+      "canonicalName": "02-bourg-alkhair.pdf",
+      "sourceAssetPath": "public/assets/aistudio/02_554ddc20.pdf",
+      "originalFilename": "02.pdf",
+      "bytes": 895951,
+      "md5": "e7df6fbd9beb626253373ee44be00f2f",
+      "pages": 129,
+      "template": "C-6col-single-price",
+      "supplierName": "محلات برج الخير",
+      "supplierNameEn": "BOURG ALKHAIR",
+      "printDate": "04/02/2026",
+      "phones": ["0912110377", "0925696906", "0912504602"],
+      "email": "bourj.alkhair15@gmail.com",
+      "address": "الفلاح - بالقرب من وزارة العدل",
+      "columns": ["م", "رقم الصنف", "اسم الصنف", "الشركة", "الرقم الأصلي", "السعر"],
+      "keyChallenges": [
+        "تفضيل الاسم العربي على الإنجليزي BOURG ALKHAIR في الترويسة",
+        "قيم -ML في عمود الشركة",
+        "أرقام أصلية معكوسة أو مفصولة بنقطة مثل C1000.56500 و41300.4D020",
+        "صفوف بسعر 0.000 مثل 376 و415 و536",
+        "رموز الجهة L.H/R.H/L+R داخل اسم الصنف"
+      ]
+    },
+    {
+      "order": 3,
+      "canonicalName": "03-bab-almostaqbal.pdf",
+      "sourceAssetPath": "public/assets/aistudio/03_bc6b282e.pdf",
+      "originalFilename": "03.pdf",
+      "bytes": 1026860,
+      "md5": "b8d8a7fa6a3f443619833b1d326b8f85",
+      "pages": 104,
+      "template": "C-3col-condensed",
+      "supplierName": "شركة باب المستقبل لقطع غيار السيارات الكورية واليابانية",
+      "printDate": "18/12/2025 07:49 PM",
+      "phones": ["0910034077", "0910034076", "0910034075"],
+      "address": "الكريمية / شارع الكنيسة",
+      "columns": ["رقم الصنف", "إسم الصنف", "سعر البيع"],
+      "keyChallenges": [
+        "دمج الماركة والمنشأ والرقم الأصلي والجهة داخل عمود واحد إسم الصنف",
+        "ماركات مضمنة مثل GT وTODO وHi.Q وHANJIN وMOBIS وDONGIL وROYALINK وJINBO وNOVOFLO",
+        "أكواد محركات مثل 4G13 و4G18 داخل الوصف"
+      ]
+    },
+    {
+      "order": 4,
+      "canonicalName": "04-almasar-aljadeed.pdf",
+      "sourceAssetPath": "public/assets/aistudio/04_b744fee8.pdf",
+      "originalFilename": "04.pdf",
+      "bytes": 2332738,
+      "md5": "4e11654456f0656cabcf4d9d40c7929f",
+      "pages": 88,
+      "template": "B-5col-single-price",
+      "supplierName": "شركة المسار الجديد الأول ZR لقطع غيار السيارات الكورية واليابانية",
+      "printDate": "2026/03/30",
+      "phones": ["0928347923", "923027002", "913011568", "9149259"],
+      "address": "الكريمية شارع الرحمة (الكنيسة سابقا) رقم محل 46",
+      "columns": ["رقم الصنف", "البيان", "النوع", "الرقم الأصلي", "سعر البيع"],
+      "keyChallenges": [
+        "أرقام هواتف مطبوعة بدون صفر بادئ أو ناقصة",
+        "اختلاط الماركة والمنشأ ونوع التغليف في عمود النوع",
+        "ماركات جديدة مثل LSODS وMZ وAUTO-Q وHAN AUTO وUSK"
+      ]
+    },
+    {
+      "order": 5,
+      "canonicalName": "05-alqimma.pdf",
+      "sourceAssetPath": "public/assets/aistudio/05_1285e62f.pdf",
+      "originalFilename": "05.pdf",
+      "bytes": 1435170,
+      "md5": "7945b4e98c3598aa012501dd9cd92ecb",
+      "pages": 163,
+      "template": "C-5col-dual-price",
+      "supplierName": "شركة القمة الدولية لقطع غيار السيارات",
+      "printDate": "16/04/2026",
+      "phones": ["091-2172992"],
+      "address": "طرابلس / شارع الكنيسة",
+      "columns": ["رقم الصنف", "المادة", "الشركة", "نقدي", "مصرف"],
+      "keyChallenges": [
+        "ترويسة اسم المورد صورة وليست نصا قابلا للاستخراج المباشر",
+        "سعران مزدوجان نقدي ومصرف يجب حفظهما معا",
+        "عمود الشركة يضم ماركات وبلد منشأ لا اسم المورد",
+        "فجوة استخراج الرقم الأصلي بين مسار الرفع الحي ومحرك V2"
+      ]
+    },
+    {
+      "order": 6,
+      "canonicalName": "06-almorjan.pdf",
+      "sourceAssetPath": "public/assets/aistudio/06_a215f8e4.pdf",
+      "originalFilename": "06.pdf",
+      "bytes": 603942,
+      "md5": "7342d514e129338bb011da41ddc69964",
+      "pages": 38,
+      "template": "B-5col-blank-middle",
+      "supplierName": "شركة المرجان العالمية / دار الزهراء لأستيراد قطع غيار السيارات الكورية - الكماليات",
+      "printDate": "2026/06/25",
+      "phones": ["0217197376", "0923212442", "0913212442"],
+      "address": "طريق السواني شارع مسجد الرحمة - الكنيسة // طرابلس",
+      "columns": ["رقم الصنف", "البيان", "", "", "سعر البيع"],
+      "keyChallenges": [
+        "عمودان وسطان بدون عناوين",
+        "اختلاط الرقم الأصلي بقيم SM3-2007 و95F0A وL+R وL/R",
+        "ملاحظات ضمان داخل الوصف",
+        "صف بسعر 0.000 رقم 1629"
+      ]
+    },
+    {
+      "order": 7,
+      "canonicalName": "07-alarabi-mobis.pdf",
+      "sourceAssetPath": "public/assets/aistudio/___________MOBIS_25-6-2026_46c3463b.pdf",
+      "originalFilename": "كشف العربي MOBIS 25-6-2026.pdf",
+      "bytes": 417317,
+      "md5": "7db46abbb84b4078c666a1f28a5decc0",
+      "pages": 17,
+      "template": "C-5col-single-price",
+      "supplierName": "شركة العربي لبيع قطع غيار الكورية واليابانية",
+      "supplierNameEn": "ARBI Trading Company",
+      "printDate": "25/06/2026",
+      "phones": ["0911344269", "0913219630", "0913783417"],
+      "address": "شارع الكنيسة / شارع الأسلاك",
+      "columns": ["رمز الصنف", "اسم الصنف", "الرقم الاصلي", "الشركة", "سعر البيع"],
+      "keyChallenges": [
+        "ترويسة اسم المورد صورة تتطلب OCR",
+        "جميع الأرقام الأصلية محاطة بعلامتي اقتباس مفردتين مثل '22453-3CGA2'",
+        "تلوث اسم المورد من اسم الملف بكلمة MOBIS أو كشف عند فشل OCR"
+      ]
+    },
+    {
+      "order": 8,
+      "canonicalName": "08-alarabi-zpro.pdf",
+      "sourceAssetPath": "public/assets/aistudio/___________Z-PRO_25-6-2026_06d83544.pdf",
+      "originalFilename": "كشف العربي Z-PRO 25-6-2026.pdf",
+      "bytes": 414040,
+      "md5": "0cc4354d79481393803a9f08f5378d09",
+      "pages": 19,
+      "template": "C-5col-single-price",
+      "supplierName": "شركة العربي لبيع قطع غيار الكورية واليابانية",
+      "supplierNameEn": "ARBI Trading Company",
+      "printDate": "25/06/2026",
+      "phones": ["0911344269", "0913219630", "0913783417"],
+      "address": "شارع الكنيسة / شارع الأسلاك",
+      "columns": ["رمز الصنف", "اسم الصنف", "الرقم الاصلي", "الشركة", "سعر البيع"],
+      "keyChallenges": [
+        "نفس ترويسة الصورة الخاصة بشركة العربي",
+        "تلوث اسم الملف بلاحقة Z-PRO"
+      ]
+    },
+    {
+      "order": 9,
+      "canonicalName": "09-alalamiya-alhaditha.pdf",
+      "sourceAssetPath": "public/assets/aistudio/________________________________4d6a68c5.pdf",
+      "originalFilename": "كشف عام الشركة العالمية الحديثة.pdf",
+      "bytes": 777380,
+      "md5": "5c01a1e5e42747863a550bc0995577bb",
+      "pages": 63,
+      "template": "B-5col-single-price",
+      "supplierName": "الشركة العالمية الحديثة لاستيراد قطع غيار السيارات الكورية",
+      "printDate": null,
+      "phones": [],
+      "address": null,
+      "columns": ["رقم الصنف", "البيان", "", "الرقم التجاري", "سعر البيع"],
+      "keyChallenges": [
+        "عمود أوسط فارغ وعنوان الرقم التجاري",
+        "تشويه عربي وعكس Bidi عند إعادة البناء"
+      ]
+    },
+    {
+      "order": 10,
+      "canonicalName": "10-alasima-alalamiya.pdf",
+      "sourceAssetPath": "public/assets/aistudio/_________26-6-2026_15c3354e.pdf",
+      "originalFilename": "كشف كامل 26-6-2026.pdf",
+      "bytes": 1410832,
+      "md5": "52bd9e0a0a4c8c1e0e4f6a50fd30e4e4",
+      "pages": 100,
+      "template": "image-banner-pua-corrupted",
+      "supplierName": "شركة العاصمة العالمية لقطع غيار السيارات الكورية",
+      "printDate": "26/06/2026",
+      "phones": [],
+      "address": null,
+      "columns": [],
+      "keyChallenges": [
+        "ترويسة صورة مع تشويه شديد في Bidi وPUA ورموز الخط",
+        "ظهور تشويه عربي داخل اسم الصنف والنوع بدون OCR وتصحيح CMap"
+      ]
+    },
+    {
+      "order": 11,
+      "canonicalName": "11-scanned-kashf-kamil.pdf",
+      "sourceAssetPath": "public/assets/aistudio/_____________________________334c59f7.pdf",
+      "originalFilename": "كشــــــــــف كامــــــــــل.pdf",
+      "bytes": 21968484,
+      "md5": "cdb6d07b861108e2895cd743063c013c",
+      "pages": 52,
+      "template": "scanned-image-pdf",
+      "supplierName": null,
+      "printDate": null,
+      "phones": [],
+      "address": null,
+      "columns": [],
+      "keyChallenges": [
+        "ملف ممسوح ضوئيا بطبقة نص تالفة أو غائبة",
+        "يستخرج 0 صنف بدون OCR عربي جدولي",
+        "تمديد تطويل في اسم الملف الأصلي"
+      ]
+    },
+    {
+      "order": 12,
+      "canonicalName": "12-aboktef-ktf.pdf",
+      "sourceAssetPath": "public/assets/aistudio/________-3_32383ecd.pdf",
+      "originalFilename": "كشف كامل-3.pdf",
+      "bytes": 4201164,
+      "md5": "bcc9673608bcf5935d0ace1da2f29f12",
+      "pages": 98,
+      "template": "6col-dual-price-pua-header",
+      "supplierName": "ابوكتيف لقطع غيار KTF",
+      "printDate": null,
+      "phones": [],
+      "address": null,
+      "columns": ["سعر الجملة", "سعر القطعة"],
+      "keyChallenges": [
+        "ترويسة مرمزة بنطاق PUA تجعل فلتر النصوص يتخطاها",
+        "سعران مزدوجان سعر الجملة وسعر القطعة غير مسجلين في HEADER_HINTS"
+      ]
+    },
+    {
+      "order": 13,
+      "canonicalName": "13-alandalus-mobis.pdf",
+      "sourceAssetPath": "public/assets/aistudio/_______________________________MOBIS_c50c2e3e.pdf",
+      "originalFilename": "كشف_اسعار_شركة_الاندلس_الدولية_MOBIS.pdf",
+      "bytes": 697979,
+      "md5": "564b1ca65c83a6a45ebd9e99bae89b20",
+      "pages": 37,
+      "template": "A-5col-single-price",
+      "supplierName": "شركة الاندلس الدولية لقطع غيار السيارات",
+      "printDate": null,
+      "phones": [],
+      "address": null,
+      "columns": [],
+      "keyChallenges": [
+        "تلوث اسم الملف بلاحقة MOBIS عند الرجوع إليه كبديل"
+      ]
+    },
+    {
+      "order": 14,
+      "canonicalName": "14-alandalus-kamil-25-06.pdf",
+      "sourceAssetPath": "public/assets/aistudio/____________________________________25_06_2026_791eaed3.pdf",
+      "originalFilename": "كشف_اسعار_شركة_الاندلس_الدولية_كامل_25_06_2026.pdf",
+      "bytes": 1926390,
+      "md5": "751e8886789a575a8f8a220b65b78414",
+      "pages": 145,
+      "template": "A-5col-single-price",
+      "supplierName": "شركة الاندلس الدولية لقطع غيار السيارات",
+      "printDate": "25/06/2026",
+      "phones": [],
+      "address": null,
+      "columns": [],
+      "keyChallenges": [
+        "ملف كبير من 145 صفحة يختبر أداء الاستخراج والطابور"
+      ]
+    },
+    {
+      "order": 15,
+      "canonicalName": "15-alandalus-20-06.pdf",
+      "sourceAssetPath": "public/assets/aistudio/______________________________20_06_2026_a29a922e.pdf",
+      "originalFilename": "كشف_اسعار_شركة_الاندلس_الولية_20_06_2026.pdf",
+      "bytes": 1877430,
+      "md5": "a3d78eaf2fd4a0711bb0bf20f8a8587a",
+      "pages": 141,
+      "template": "A-5col-single-price",
+      "supplierName": "شركة الاندلس الدولية لقطع غيار السيارات",
+      "printDate": "20/06/2026",
+      "phones": [],
+      "address": null,
+      "columns": [],
+      "keyChallenges": [
+        "خطأ إملائي في اسم الملف الأصلي (الولية) لا يجوز اعتماده كمصدر لاسم المورد"
+      ]
+    },
+    {
+      "order": 16,
+      "canonicalName": "16-albarari.pdf",
+      "sourceAssetPath": "public/assets/aistudio/_______________________647d9bf7_b13b_45fd_9a79_af81db36c448_88721bc2.pdf",
+      "originalFilename": "كشف_اسعار_شركة_البراري_647d9bf7_b13b_45fd_9a79_af81db36c448.pdf",
+      "bytes": 859769,
+      "md5": "c408fb4f1e926c867bd53872500501d0",
+      "pages": 45,
+      "template": "A-5col-single-price",
+      "supplierName": "شركة البراري",
+      "printDate": null,
+      "phones": [],
+      "address": null,
+      "columns": [],
+      "keyChallenges": [
+        "تسرب معرف UUID مفصول بشرطات سفلية 647d9bf7_b13b_45fd_9a79_af81db36c448 إلى اسم المورد",
+        "انقلاب عربي جزئي وتعارض في قياس الأعمدة باللقطات"
+      ]
+    },
+    {
+      "order": 17,
+      "canonicalName": "17-aljidar-aljadeed.pdf",
+      "sourceAssetPath": "public/assets/aistudio/_____________________________2026_1_27_ca1f7093.pdf",
+      "originalFilename": "كشف_اسعار_شركة_الجدار_الجديد_2026_1_27.pdf",
+      "bytes": 1254901,
+      "md5": "83d771d05526bc5fc439eeffa797c4b9",
+      "pages": 86,
+      "template": "A-5col-single-price",
+      "supplierName": "شركة الجدار الجديد لقطع غيار السيارات والنضائد",
+      "printDate": "27/01/2026",
+      "phones": [],
+      "address": null,
+      "columns": [],
+      "keyChallenges": [
+        "تاريخ في اسم الملف بصيغة 2026_1_27 قد يتسرب عند الفشل في قراءة الترويسة"
+      ]
+    },
+    {
+      "order": 18,
+      "canonicalName": "18-almutawakil-aljadeed.pdf",
+      "sourceAssetPath": "public/assets/aistudio/_______________________________08_06_2026_f5f343ce.pdf",
+      "originalFilename": "كشف_شركة_المتوكل_الجديد_بتاريخ_08_06_2026.pdf",
+      "bytes": 1559963,
+      "md5": "73b4b040a48c37e44bdf2d6deffb66f3",
+      "pages": 105,
+      "template": "A-5col-single-price",
+      "supplierName": "شركة المتوكل الجديد لإستيراد قطع غيار السيارات الكورية",
+      "printDate": "08/06/2026",
+      "phones": [],
+      "address": null,
+      "columns": [],
+      "keyChallenges": [
+        "تسرب كلمات بتاريخ والتاريخ عند الرجوع لاسم الملف",
+        "انقلاب عربي وعدم تنظيف اسم الصنف في اللقطات"
+      ]
+    },
+    {
+      "order": 19,
+      "canonicalName": "19-muharikat-almutawasit.pdf",
+      "sourceAssetPath": "public/assets/aistudio/___________________________________0b95916c.pdf",
+      "originalFilename": "مٌحرّكات_المُتوسّط_كشف_الياباني.pdf",
+      "bytes": 399557,
+      "md5": "0c808ccb62c4784e4d2d5329dbfb1a15",
+      "pages": 8,
+      "template": "C-4col-no-oem-pua-header",
+      "supplierName": "شركة محركات المتوسط لإستيراد قطع غيار السيارات",
+      "printDate": null,
+      "phones": [],
+      "address": null,
+      "columns": [],
+      "keyChallenges": [
+        "قالب من 4 أعمدة بدون عمود للرقم الأصلي",
+        "ترويسة بترميز PUA تجعل النص غير مقروء بدون OCR أو فك ترميز",
+        "اسم الملف الأصلي يحتوي تشكيل ورموز تعبيرية 🎌 وكلمات كشف والياباني"
+      ]
+    }
+  ]
+}

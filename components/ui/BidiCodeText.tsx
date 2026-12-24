@@ -1,6 +1,6 @@
 'use client';
 
-const LTR_CODE_SPLIT_RE = /([A-Za-z0-9]+(?:[-/+*.][A-Za-z0-9]+)*)/g;
+const LTR_CODE_SPLIT_RE = /([A-Za-z0-9]+(?:[-/+*.][A-Za-z0-9]+)*(?:[ \t]+[A-Za-z0-9]+(?:[-/+*.][A-Za-z0-9]+)*)*)/g;
 
 export function BidiCodeText({ text, className }: { text: string; className?: string }) {
   if (!text || text === '—') {

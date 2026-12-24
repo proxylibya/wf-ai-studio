@@ -32,7 +32,7 @@ describe('P1 generic table unification across templates B, C & family classifier
   });
 
   it('recovers Template B garbled-header wide-column table (a215f8e4.pdf) with zero leaked headers', async () => {
-    const rows = await extractDisentangled('__________________________25-6-2026_a215f8e4.pdf');
+    const rows = await extractDisentangled('06_a215f8e4.pdf');
     expect(rows.length).toBeGreaterThanOrEqual(1550);
     expect(rows.filter((r) => !r.itemNumber).length).toBe(0);
     expect(rows.filter((r) => r.originalNumber.length > 0).length).toBeGreaterThanOrEqual(1220);

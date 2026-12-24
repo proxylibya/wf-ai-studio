@@ -9,6 +9,7 @@ const ARABIC_MONTHS: Record<string, number> = {
 const HEADER_HINTS = [
   'رقم الصنف', 'رمز الصنف', 'اسم الصنف', 'الرقم الاصلي', 'الرقم التجاري',
   'البيان', 'المادة', 'الشركة', 'النوع', 'السعر', 'سعر البيع', 'سعر الخاص',
+  'سعر الجملة', 'سعر القطعة', 'الرقم القطعة',
   'نقدي', 'مصرف', 'item', 'price',
 ];
 
@@ -26,7 +27,7 @@ const SOFTWARE_NOISE_RE = /^(?:crystal\s*reports|phenix|fastreport|microsoft|exc
 const PATH_OR_UUID_RE = /(?:[a-z]:\\|\/[a-z0-9_.-]+\/|\.(?:fr3|xlsx?|docx?|pdf)$|[0-9a-f]{8}-[0-9a-f]{4}-)/i;
 const PHONE_SEQ_RE = /(?:\+?218[-\s]?|0?9[1-5][-\s]?\d{3}[-\s]?\d{4})/;
 const ADDRESS_HINT_RE = /(?:^|\s)(?:شارع|طريق|منطقه|منطقة|حي|السواني|مقابل|بجانب|قرب|بالقرب|السرّاج|السراج|مسجد|ميدان|فندق|محطة|بوابة|الدور|الطابق|رقم\s*\d+)(?:\s|$)/;
-const COMPANY_PREFIX_RE = /(?:شركة|مؤسسة|مكتب|معرض|توكيل|الوكيل|محل|لقطع\s*غيار|لاستيراد|لإستيراد)/;
+const COMPANY_PREFIX_RE = /(?:شركة|مؤسسة|مكتب|معرض|توكيل|الوكيل|محل|محلات|ابوكتيف|مركز|مجموعة|دار|لقطع\s*غيار|لاستيراد|لإستيراد)/;
 
 export function looksLikeTableHeader(line: string): boolean {
   const key = normalizeArabicSearchKey(line)
@@ -103,11 +104,14 @@ export function parseIssueDateFromText(text: string): Date | null {
 
 export function stripSupplierNoise(line: string): string {
   return normalizeDigitsAndSpaces(line)
+    .replace(/\u0640+/g, '')
+    .replace(/[\u064b-\u065f\u0670]/g, '')
+    .replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '')
     .replace(/\b20\d{2}[-/]\d{1,2}[-/]\d{1,2}\b/g, '')
     .replace(/\b\d{1,2}[-/]\d{1,2}[-/]20\d{2}\b/g, '')
     .replace(/\+?218[-\s]?\d[\d\s-]{6,}/g, '')
     .replace(/\b0?9[1-5][-\s]?\d{3}[-\s]?\d{4}\b/g, '')
-    .replace(/^(?:[A-Z0-9]{1,4}\s+)(?=(?:شركة|مؤسسة|مكتب|معرض|توكيل|الشركة)\b)/, '')
+    .replace(/^(?:[A-Z0-9]{1,4}\s+)(?=(?:شركة|مؤسسة|مكتب|معرض|توكيل|محلات|ابوكتيف|مركز|مجموعة|دار|الشركة)\b)/, '')
     .replace(/^(?:المور[دّ]|الشركة\s*الموردة|اسم\s*الشركة)\s*[:：-]\s*/i, '')
     .replace(/(?:\s+[-–—|]|[-–—|]\s+)\s*(?:فرع|طرابلس|بنغازي|مصرات[ةه]|البيضاء|الزاوي[ةه]|سبها|زليتن|الخمس|السواني|السرّ?اج|هاتف|تليفون|جوال|موبايل|إصدار|اصدار|قائم[ةه]|كشف|نشر[ةه]|فهرس|كتالوج|عرض|اسعار|أسعار|سعر|يناير|فبراير|مارس|ابريل|أبريل|مايو|يونيو|يوليو|اغسطس|أغسطس|سبتمبر|اكتوبر|أكتوبر|نوفمبر|ديسمبر|tel|phone|mob|page|صفح[ةه]|[+\d][\d\s-]*|[A-Za-z0-9/_]{1,12})(?:\s|$).*$/i, '')
     .replace(/\s*[-–—|]\s*$/, '')
@@ -196,6 +200,10 @@ export function extractFromFilenameFallback(filename: string | undefined): {
   if (!filename) return { supplier: null, issuedAt: null };
   const base = filename.replace(/\.[a-z0-9]{2,5}$/i, '');
   const withoutHashes = base
+    .replace(/\u0640+/g, '')
+    .replace(/[\u064b-\u065f\u0670]/g, '')
+    .replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '')
+    .replace(/[_-][0-9a-f]{8}(?:[_-][0-9a-f]{4}){3}[_-][0-9a-f]{12}/gi, '')
     .replace(/[_-][0-9a-f]{8}(?:-[0-9a-f]{4}){0,4}$/i, '')
     .replace(/[_-][0-9a-f]{6,}$/i, '')
     .trim();
@@ -204,10 +212,14 @@ export function extractFromFilenameFallback(filename: string | undefined): {
     .replace(/_/g, ' ')
     .replace(/\b20\d{2}[-/_. ]\d{1,2}[-/_. ]\d{1,2}\b/g, ' ')
     .replace(/\b\d{1,2}[-/_. ]\d{1,2}[-/_. ]20\d{2}\b/g, ' ')
-    .replace(/^(?:قائم[ةه]|كشف|جدول|نشر[ةه]|عرض|ملف|تقرير)\s+(?:ال)?(?:اسعار|أسعار|اصناف|أصناف|مواد|قطع)\s+(?=[\u0600-\u06ff]{3,})/, '')
+    .replace(/^(?:قائم[ةه]|كشف|جدول|نشر[ةه]|عرض|ملف|تقرير)\s+(?:ال)?(?:اسعار|أسعار|اصناف|أصناف|مواد|قطع|عام)?\s*(?=[\u0600-\u06ff]{3,})/i, '')
+    .replace(/\b(?:MOBIS|Z-PRO|OEM|GT|TODO|VALEO)\b/gi, ' ')
+    .replace(/\s+(?:بتاريخ|كشف|اسعار|أسعار|عام|كامل|محدث|نهائي|جديد|شامل|الياباني|الولية)\b/g, ' ')
+    .replace(/^(?:كشف|اسعار|أسعار|عام|كامل)\s+/g, '')
+    .replace(/\s*[-–—]+\s*\d{1,2}\s*$/g, '')
     .replace(/\s+/g, ' ')
     .trim()
-    .replace(/\s+(?:كامل|محدث|نهائي|جديد|عام|شامل)$/g, '')
+    .replace(/\s+(?:كامل|محدث|نهائي|جديد|عام|شامل|الياباني|الولية)$/g, '')
     .trim();
   const hasArabic = /[\u0600-\u06ff]{3,}/.test(nameOnly);
   if (!hasArabic) return { supplier: null, issuedAt };

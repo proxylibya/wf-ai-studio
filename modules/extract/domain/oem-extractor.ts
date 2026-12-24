@@ -18,7 +18,7 @@ const EXCLUDED_TOKENS = new Set([
   'LX', 'EX', 'SX', 'DX', 'SE', 'LE', 'SR', 'XLE', 'G70', 'G80', 'G90', 'K7',
   '1UZ', '2UZ', '1FZ', '1TR', '2TR', '1GR', '3RZ', '2KD', '1KD', '2L', '3L',
   '1ZZ', '1ZR', '2ZR', '2VZ', '5VZ', 'AT', 'MT', 'AC', 'DC', 'CVT', 'TURBO',
-  'GAS', 'DSL', 'NO', 'MM', 'CM', 'KG', 'ML', 'OH', 'OK', 'UP', 'IN', 'TO',
+  'GAS', 'DSL', 'NO', 'MM', 'CM', 'KG', 'ML', 'OH', 'OK', 'UP', 'IN', 'TO', 'LEFT', 'RIGHT', 'DOWN', 'CHINA', 'ALSAFEER', 'AUTO', 'PLUS', 'TAIWAN', 'KOREA', 'JAPAN', 'GERMANY', 'WHITE', 'BLACK', 'RED', 'BLUE', 'GREEN', 'YELLOW',
 ]);
 
 const YEAR_RE = /^(?:19[89]\d|20[0-3]\d)$/;
@@ -36,7 +36,7 @@ const ALPHA_NUM_OEM_RE = /^(?=[A-Z0-9]{4,14}$)(?=.*\d)(?=.*[A-Z])[A-Z0-9]+$/i;
 const LONG_NUM_OEM_RE = /^\d{6,12}$/;
 const SHORT_NUM_OEM_RE = /^\d{5}$/;
 const FOUR_DIGIT_OEM_RE = /^\d{4}$/;
-const DOT_OEM_RE = /^\d{2,5}\.[A-Z0-9]{4,6}$/i;
+const DOT_OEM_RE = /^[A-Z0-9]{2,6}\.[A-Z0-9]{4,6}(?:\.[A-Z0-9]{1,3})?$/i;
 const SHORT_CODE_RE = /^(?:[A-Z0-9]{2,4}[A-Z]|[A-Z]\d[A-Z]?)$/i;
 
 function stripPunctuation(raw: string): string {
@@ -144,7 +144,7 @@ export function extractOemFromText(rawText: string): OemExtractionResult {
   };
 }
 
-const INVALID_OEM_SPEC_RE = /^(?:(?:6|12|24|36|48)V(?:\d{1,4}W?(?:\/\d{1,4}W?)?)?|\d{1,4}W(?:\/\d{1,4}W?)?(?:\d{1,2}V)?|\d{2,4}\/\d{2,4}W|STD|UNIV(?:I|E)RSAL|PORTER|KIA|HYUNDAI|DAEWOO|TOYOTA|NISSAN|MOBIS|GOLD|CTR|GMB|KJC|BTX|HI-?Q|HAN-?AUTO|HANJIN)$/i;
+const INVALID_OEM_SPEC_RE = /^(?:(?:6|12|24|36|48)V(?:\d{1,4}W?(?:\/\d{1,4}W?)?)?|\d{1,4}W(?:\/\d{1,4}W?)?(?:\d{1,2}V)?|\d{2,4}\/\d{2,4}W|STD|UNIV(?:I|E)RSAL|PORTER|KIA|HYUNDAI|DAEWOO|TOYOTA|NISSAN|MOBIS|GOLD|CTR|GMB|KJC|BTX|HI-?Q|HAN-?AUTO|HANJIN|LEFT|RIGHT|DOWN|UP|L\+R|LH\+RH|DONGIL|ALSAFEER|CHINA|TAIWAN|KOREA)$/i;
 const PUNCT_ONLY_RE = /^[\s+_.,:;/\\\-*()[\]{}"'«»]+$/;
 const ARABIC_WORD_RE = /[\u0600-\u06ff]/;
 
@@ -155,8 +155,9 @@ export function isDimensionSpec(raw: string): boolean {
 }
 
 export function isValidExplicitOem(raw: string, options: { allowFourDigit?: boolean } = {}): boolean {
-  const clean = normalizeDigitsAndSpaces(raw).replace(/^['"«»]+|['"«»]+$/g, '').trim();
+  const clean = normalizeDigitsAndSpaces(raw).trim().replace(/^['"«»]+|['"«»]+$/g, '').trim();
   if (!clean || clean.length < 3 || clean.length > 28) return false;
+  if (clean === '0000') return false;
   if (PUNCT_ONLY_RE.test(clean)) return false;
   if (ARABIC_WORD_RE.test(clean)) return false;
   if (DECIMAL_SPEC_RE.test(clean)) return false;

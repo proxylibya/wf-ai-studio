@@ -5,10 +5,16 @@ export interface PositionedToken {
   x: number;
   y: number;
   width: number;
+  fontSize?: number;
 }
 
 const ARABIC_CHAR_RE = /[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\ufb50-\ufdff\ufe70-\ufeff]/;
 const TIGHT_GLYPH_GAP_PT = 1.6;
+
+function getTightGap(prev: PositionedToken, cur: PositionedToken): number {
+  const base = Math.min(prev.fontSize ?? 0, cur.fontSize ?? 0);
+  return base > 0 ? Math.max(TIGHT_GLYPH_GAP_PT, base * 0.22) : TIGHT_GLYPH_GAP_PT;
+}
 
 export function hasArabicText(text: string): boolean {
   return ARABIC_CHAR_RE.test(text);
@@ -27,13 +33,18 @@ export function isLikelyRtlRow(tokens: PositionedToken[]): boolean {
 }
 
 function estimateWidth(token: PositionedToken): number {
-  return Math.max(token.width, token.str.length * 3.5);
+  const charWidth = token.fontSize ? Math.max(2.2, token.fontSize * 0.42) : 3.5;
+  return Math.max(token.width, token.str.length * charWidth);
+}
+
+function stripQuotes(s: string): string {
+  return s.trim().replace(/^['"«»]+|['"«»]+$/g, '').trim();
 }
 
 function fixReversedHyphenOem(ltr: PositionedToken[], joined: string): string {
   if (ltr.length === 2) {
-    const left = ltr[0]?.str.trim() ?? '';
-    const right = ltr[1]?.str.trim() ?? '';
+    const left = stripQuotes(ltr[0]?.str ?? '');
+    const right = stripQuotes(ltr[1]?.str ?? '');
     if (/^[A-Z0-9]{4,6}$/i.test(left) && /^[-.]\d{5}$/.test(right)) {
       const sep = right[0] ?? '-';
       return `${right.slice(1)}${sep}${left}`;
@@ -42,8 +53,10 @@ function fixReversedHyphenOem(ltr: PositionedToken[], joined: string): string {
       return `${left}${right}`;
     }
   }
-  return joined.replace(/\b([A-Z0-9]{4,6})([-.])(\d{5})\b/gi, (_m, a: string, sep: string, b: string) =>
-    /[A-Z]/i.test(a) && !/^\d{5}$/.test(a) ? `${b}${sep}${a}` : `${a}${sep}${b}`,
+  return stripQuotes(joined).replace(
+    /\b([A-Z0-9]{4,6})([-.])(\d{5})\b/gi,
+    (_m, a: string, sep: string, b: string) =>
+      /[A-Z]/i.test(a) && !/^\d{5}$/.test(a) ? `${b}${sep}${a}` : `${a}${sep}${b}`,
   );
 }
 
@@ -55,7 +68,9 @@ function joinLtrRun(tokens: PositionedToken[]): string {
     const cur = ltr[i];
     if (!prev || !cur) continue;
     const gap = cur.x - (prev.x + estimateWidth(prev));
-    out += gap <= TIGHT_GLYPH_GAP_PT && prev.width > 0 ? cur.str : ` ${cur.str}`;
+    const tight = gap <= getTightGap(prev, cur) && prev.width > 0;
+    const hyphenAdj = /[-.]$/.test(prev.str.trim()) || /^[-.]/.test(cur.str.trim());
+    out += tight || hyphenAdj ? cur.str : ` ${cur.str}`;
   }
   return fixReversedHyphenOem(ltr, out);
 }
@@ -64,7 +79,7 @@ function shouldGlueRtlPair(rightTok: PositionedToken, leftTok: PositionedToken):
   if (rightTok.width <= 0 && leftTok.width <= 0) return false;
   const leftEnd = leftTok.x + estimateWidth(leftTok);
   const gap = rightTok.x - leftEnd;
-  return gap <= TIGHT_GLYPH_GAP_PT && (rightTok.str.length <= 4 || leftTok.str.length <= 4);
+  return gap <= getTightGap(leftTok, rightTok) && (rightTok.str.length <= 4 || leftTok.str.length <= 4);
 }
 
 function mergeAdjacentLtrRuns(rtlSortedTokens: PositionedToken[]): string {

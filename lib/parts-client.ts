@@ -54,16 +54,21 @@ export function applySearchPatch(prev: PartSearchQuery, patch: SearchQueryPatch)
 export function parseSearchQueryFromUrl(sp: URLSearchParams): PartSearchQuery {
   const familyParsed = PartFamilyKeySchema.safeParse(sp.get('family') || undefined);
   const pageRaw = Number(sp.get('page'));
-  const file = sp.get('file');
-  const model = sp.get('model');
-  const type = sp.get('type');
-  const minPrice = sp.get('minPrice');
-  const maxPrice = sp.get('maxPrice');
+  const rawFile = sp.get('file');
+  const fileParsed = rawFile ? z.string().uuid().safeParse(rawFile) : null;
+  const file = fileParsed?.success ? fileParsed.data : undefined;
+  const model = sp.get('model')?.trim() || undefined;
+  const type = sp.get('type')?.trim() || undefined;
+  const decimalPriceRe = /^\d+(?:\.\d{1,3})?$/;
+  const rawMinPrice = sp.get('minPrice')?.trim();
+  const rawMaxPrice = sp.get('maxPrice')?.trim();
+  const minPrice = rawMinPrice && decimalPriceRe.test(rawMinPrice) ? rawMinPrice : undefined;
+  const maxPrice = rawMaxPrice && decimalPriceRe.test(rawMaxPrice) ? rawMaxPrice : undefined;
   const supplier = sp
     .getAll('supplier')
     .flatMap((v) => v.split(','))
     .map((v) => v.trim())
-    .filter(Boolean);
+    .filter((v) => z.string().uuid().safeParse(v).success);
 
   return {
     q: sp.get('q') ?? '',
@@ -107,12 +112,25 @@ export async function fetchContractJson<T extends z.ZodTypeAny>(
   const raw: unknown = await res.json();
   const parsed = createApiResponseSchema(schema).safeParse(raw);
   if (parsed.success) return parsed.data as ApiResponse<z.infer<T>>;
-  return { ok: false, error: { code: 'INTERNAL_ERROR', message: 'استجابة غير صالحة من الخادم' } };
+  const issuePaths = parsed.error.issues
+    .slice(0, 3)
+    .map((i) => i.path.join('.'))
+    .filter(Boolean)
+    .join(', ');
+  const suffix = issuePaths ? ` (${issuePaths})` : '';
+  return { ok: false, error: { code: 'INTERNAL_ERROR', message: `استجابة غير صالحة من الخادم${suffix}` } };
 }
 
-export function fetchPartsSearch(query: PartSearchQuery): Promise<ApiResponse<PartsSearchResponse>> {
+export function fetchPartsSearch(
+  query: PartSearchQuery,
+  signal?: AbortSignal,
+): Promise<ApiResponse<PartsSearchResponse>> {
   const qs = serializeSearchQuery(query).toString();
-  return fetchContractJson(`/api/parts/search${qs ? `?${qs}` : ''}`, PartsSearchResponseSchema);
+  return fetchContractJson(
+    `/api/parts/search${qs ? `?${qs}` : ''}`,
+    PartsSearchResponseSchema,
+    signal ? { signal } : undefined,
+  );
 }
 
 export function fetchPublicCatalogs(): Promise<ApiResponse<PublicCatalogListResponse>> {

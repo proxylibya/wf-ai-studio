@@ -1,5 +1,10 @@
-import { detectHeaderInRows, isRepeatedHeaderRow, type ColumnBinding } from './header-detector';
-import { extractOemFromText } from './oem-extractor';
+import {
+  detectHeaderInRows,
+  inferBlankMiddleColumns,
+  isRepeatedHeaderRow,
+  type ColumnBinding,
+} from './header-detector';
+import { extractOemFromText, isValidExplicitOem } from './oem-extractor';
 import { normalizeDigitsAndSpaces } from './text-quality';
 import type { NormalizedColumnRow, RawExtractedPage, RawPriceCandidate } from './types';
 
@@ -28,7 +33,7 @@ function splitCondensedDescription(rawDesc: string, row: { itemName: string; ori
   if (parts.length >= 2) {
     row.itemName = parts[0] ?? rawDesc;
     for (const extra of parts.slice(1)) {
-      if (!row.originalNumber && /^[A-Z0-9-]{5,}$/i.test(extra)) row.originalNumber = extra;
+      if (!row.originalNumber && isValidExplicitOem(extra)) row.originalNumber = extra;
       else if (!row.type) row.type = extra;
     }
     if (row.originalNumber) return;
@@ -88,13 +93,35 @@ function meetsMinimumRowRule(row: NormalizedColumnRow): boolean {
   return row.itemNumber.length > 0 && row.originalNumber.length > 0;
 }
 
+const DIVIDER_PRICE_RE = /^\d+(?:\.\d+)?$/;
+const DIVIDER_DIGITS_ONLY_RE = /^\d+$/;
+
+function detectSectionDivider(rawRow: string[], bindings: ColumnBinding[]): string | null {
+  for (const b of bindings) {
+    if (b.bucket !== 'price') continue;
+    const rawPrice = (rawRow[b.index] ?? '').replace(/[,\s]/g, '');
+    if (rawPrice && DIVIDER_PRICE_RE.test(rawPrice)) return null;
+  }
+  const nonEmpty = rawRow.map((c) => c.trim()).filter((c) => c.length > 0);
+  if (nonEmpty.length !== 1) return null;
+  const only = nonEmpty[0] ?? '';
+  if (only.length < 2 || DIVIDER_DIGITS_ONLY_RE.test(only) || SUMMARY_PREFIX_RE.test(only)) {
+    return null;
+  }
+  return only;
+}
+
 export function normalizeColumns(pages: RawExtractedPage[]): NormalizedColumnRow[] {
   const result: NormalizedColumnRow[] = [];
   let activeBindings: ColumnBinding[] | null = null;
+  let activeSectionContext: string | undefined;
 
   for (const page of pages) {
     const header = detectHeaderInRows(page.rows);
-    if (header) activeBindings = header.bindings;
+    if (header) {
+      const sampleRows = page.rows.slice(header.rowIndex + 1, header.rowIndex + 25);
+      activeBindings = inferBlankMiddleColumns(header.bindings, sampleRows);
+    }
     const bindings = activeBindings;
     if (!bindings) continue;
     const startIdx = header ? header.rowIndex + 1 : 0;
@@ -104,11 +131,16 @@ export function normalizeColumns(pages: RawExtractedPage[]): NormalizedColumnRow
       if (!rawRow || isSummaryOrBlankRow(rawRow) || isRepeatedHeaderRow(rawRow, bindings)) {
         continue;
       }
+      const divider = detectSectionDivider(rawRow, bindings);
+      if (divider) {
+        activeSectionContext = divider;
+        continue;
+      }
       const mapped = mapRowWithBindings(rawRow, bindings, page.pageNumber, i + 1, {
         rawText: page.rawRowTexts?.[i] ?? rawRow.join(' | '),
         mergedLineCount: page.mergedCounts?.[i] ?? 1,
         sourceRowNumbers: page.sourceRowNumbersList?.[i] ?? [i + 1],
-        sectionContext: page.sectionContexts?.[i],
+        sectionContext: page.sectionContexts?.[i] ?? activeSectionContext,
       });
       if (meetsMinimumRowRule(mapped)) {
         result.push(mapped);

@@ -165,7 +165,67 @@ export function detectHeaderInRows(rows: string[][]): HeaderMatch | null {
       return { rowIndex: r, bindings };
     }
   }
+  for (let r = 0; r < scanLimit - 1; r += 1) {
+    const rowA = rows[r] ?? [];
+    const rowB = rows[r + 1] ?? [];
+    const maxLen = Math.max(rowA.length, rowB.length);
+    if (maxLen < 2) continue;
+    const merged = Array.from({ length: maxLen }, (_, c) =>
+      `${rowA[c] ?? ''} ${rowB[c] ?? ''}`.trim(),
+    );
+    const { bindings, matchedCount, hasNameOrItem } = buildBindingsFromLabels(merged);
+    if (matchedCount >= 2 && hasNameOrItem) {
+      return { rowIndex: r + 1, bindings };
+    }
+  }
   return null;
+}
+
+const MIDDLE_OEM_SAMPLE_RE = /[A-Za-z0-9][A-Za-z0-9.*+/\-()]{2,}/;
+const MIDDLE_ARABIC_RE = /[\u0600-\u06ff]/;
+const MIDDLE_BRAND_ORIGIN_RE =
+  /^(?:HI-?Q|ALSAFEER|كوري|كورية|تايوان|تايواني|صيني|صينية|اصلي|مستعمل|MOBIS|OEM|MIC|TAIWAN|KOREA|CHINA|JAPAN|AUTO\s*PLUS|HANJIN|DONGIL|DONG\s*NAM|HSC|BTX|DL|AA|NPR|KFM|GM|CTR|GMB|SKF|VALEO|ISUMO|SOFTER|AHDM|PUMOR)$/i;
+const MIDDLE_SHORT_LATIN_RE = /^[A-Za-z][A-Za-z0-9\s/-]{1,14}$/;
+
+function classifyBlankMiddleSamples(samples: string[]): 'originalNumber' | 'type' | null {
+  if (samples.length === 0) return null;
+  let oemCount = 0;
+  let brandCount = 0;
+  for (const val of samples) {
+    if (!MIDDLE_ARABIC_RE.test(val) && MIDDLE_OEM_SAMPLE_RE.test(val)) oemCount += 1;
+    if (MIDDLE_BRAND_ORIGIN_RE.test(val) || MIDDLE_SHORT_LATIN_RE.test(val)) brandCount += 1;
+  }
+  const threshold = samples.length * 0.6;
+  if (oemCount >= threshold && brandCount < threshold) return 'originalNumber';
+  if (brandCount >= threshold) return 'type';
+  if (oemCount >= threshold) return 'originalNumber';
+  return null;
+}
+
+export function inferBlankMiddleColumns(
+  bindings: ColumnBinding[],
+  dataRows: string[][],
+): ColumnBinding[] {
+  const nameIdx = bindings.findIndex((b) => b.bucket === 'itemName');
+  const priceIdx = bindings.findIndex((b) => b.bucket === 'price');
+  if (nameIdx < 0 || priceIdx < 0 || Math.abs(priceIdx - nameIdx) <= 1) {
+    return bindings;
+  }
+  const lo = Math.min(nameIdx, priceIdx);
+  const hi = Math.max(nameIdx, priceIdx);
+  return bindings.map((binding, idx) => {
+    if (idx <= lo || idx >= hi || binding.headerLabel.trim() !== '' || binding.bucket !== 'ignore') {
+      return binding;
+    }
+    const samples: string[] = [];
+    for (const row of dataRows) {
+      const cell = (row[binding.index] ?? '').trim();
+      if (cell) samples.push(cell);
+      if (samples.length >= 20) break;
+    }
+    const inferred = classifyBlankMiddleSamples(samples);
+    return inferred ? { ...binding, bucket: inferred } : binding;
+  });
 }
 
 export function isRepeatedHeaderRow(row: string[], bindings: ColumnBinding[]): boolean {

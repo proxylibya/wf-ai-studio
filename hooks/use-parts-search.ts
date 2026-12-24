@@ -43,17 +43,22 @@ export function usePartsSearch() {
   const setSearchInput = useCallback((value: string) => setDraft({ base: query.q, value }), [query.q]);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     const parsed = parseSearchQueryFromUrl(new URLSearchParams(paramsText));
-    void fetchPartsSearch(parsed)
+    void fetchPartsSearch(parsed, controller.signal)
       .then((res) => {
-        if (!active) return;
-        setState((prev) => (res.ok ? { resolvedKey: paramsText, data: res.data, error: null } : { resolvedKey: paramsText, data: prev.data, error: res.error.message }));
+        if (controller.signal.aborted) return;
+        setState(
+          res.ok
+            ? { resolvedKey: paramsText, data: res.data, error: null }
+            : { resolvedKey: paramsText, data: null, error: res.error.message },
+        );
       })
-      .catch(() => {
-        if (active) setState((prev) => ({ resolvedKey: paramsText, data: prev.data, error: 'تعذر تحميل نتائج البحث حاليا' }));
+      .catch((err: unknown) => {
+        if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) return;
+        setState({ resolvedKey: paramsText, data: null, error: 'تعذر تحميل نتائج البحث حاليا' });
       });
-    return () => { active = false; };
+    return () => { controller.abort(); };
   }, [paramsText]);
 
   const applyQuery = useCallback(

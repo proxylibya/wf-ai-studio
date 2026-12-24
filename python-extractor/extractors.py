@@ -1,4 +1,4 @@
-"""Three-tier free extraction pipeline: Docling/PyMuPDF, PaddleOCR PP-StructureV3, and Office parsers."""
+"""Extraction pipeline: PyMuPDF, pdfplumber, PaddleOCR, openpyxl, python-docx, and LibreOffice."""
 
 from __future__ import annotations
 
@@ -16,35 +16,66 @@ from docx import Document
 from arabic_utils import compute_valid_ratio, extract_supplier_from_ocr_lines, normalize_arabic_text
 
 _paddle_ocr_instance: Any = None
+_paddle_ocr_error: str | None = None
 
 
 def _get_paddle_ocr() -> Any:
-    global _paddle_ocr_instance
+    global _paddle_ocr_instance, _paddle_ocr_error
     if _paddle_ocr_instance is not None:
         return _paddle_ocr_instance
     try:
         from paddleocr import PaddleOCR
 
         _paddle_ocr_instance = PaddleOCR(use_angle_cls=True, lang="ar", show_log=False)
+        _paddle_ocr_error = None
         return _paddle_ocr_instance
-    except Exception:
+    except Exception as exc:
+        _paddle_ocr_error = f"{type(exc).__name__}: {exc}"
         return None
 
 
-def _ocr_page_image_bytes(image_bytes: bytes) -> list[str]:
+def _ocr_image_entries(image_bytes: bytes) -> list[tuple[float, float, str]]:
+    global _paddle_ocr_error
     ocr = _get_paddle_ocr()
     if ocr is None:
         return []
     try:
         result = ocr.ocr(image_bytes, cls=True)
-        lines: list[str] = []
+        entries: list[tuple[float, float, str]] = []
         for page_res in result or []:
             for entry in page_res or []:
-                if len(entry) >= 2 and entry[1]:
-                    lines.append(normalize_arabic_text(str(entry[1][0])))
-        return [l for l in lines if l]
-    except Exception:
+                if len(entry) >= 2 and entry[1] and entry[0]:
+                    xs = [float(p[0]) for p in entry[0]]
+                    ys = [float(p[1]) for p in entry[0]]
+                    text = normalize_arabic_text(str(entry[1][0]))
+                    if text:
+                        entries.append((sum(xs) / len(xs), sum(ys) / len(ys), text))
+        return entries
+    except Exception as exc:
+        _paddle_ocr_error = f"{type(exc).__name__}: {exc}"
         return []
+
+
+def _reconstruct_ocr_rows(
+    entries: list[tuple[float, float, str]], y_tol: float = 12.0
+) -> list[list[str]]:
+    sorted_entries = sorted(entries, key=lambda e: e[1])
+    bands: list[list[tuple[float, float, str]]] = []
+    for item in sorted_entries:
+        if bands and abs(item[1] - bands[-1][0][1]) <= y_tol:
+            bands[-1].append(item)
+        else:
+            bands.append([item])
+    rows: list[list[str]] = []
+    for band in bands:
+        band.sort(key=lambda e: e[0], reverse=True)
+        rows.append([text for _, _, text in band])
+    return rows
+
+
+def _ocr_page_image_bytes(image_bytes: bytes) -> list[str]:
+    entries = _ocr_image_entries(image_bytes)
+    return [" | ".join(r) for r in _reconstruct_ocr_rows(entries)]
 
 
 def _extract_page_one_logo_supplier(doc: fitz.Document) -> tuple[bool, str | None]:
@@ -55,8 +86,8 @@ def _extract_page_one_logo_supplier(doc: fitz.Document) -> tuple[bool, str | Non
     if not has_images:
         return False, None
     rect = page.rect
-    clip = fitz.Rect(0, 0, rect.width, rect.height * 0.18)
-    pix = page.get_pixmap(clip=clip, dpi=220)
+    clip = fitz.Rect(0, 0, rect.width, rect.height * 0.30)
+    pix = page.get_pixmap(clip=clip, dpi=300)
     lines = _ocr_page_image_bytes(pix.tobytes("png"))
     return True, extract_supplier_from_ocr_lines(lines)
 
@@ -80,12 +111,17 @@ def _extract_pdf_with_pdfplumber(raw_bytes: bytes) -> tuple[list[dict[str, Any]]
             used_ocr = False
             if valid_ratio < 0.45 and len(rows) == 0:
                 pix = fitz_doc[idx - 1].get_pixmap(dpi=220)
-                ocr_lines = _ocr_page_image_bytes(pix.tobytes("png"))
-                if ocr_lines:
-                    lines = ocr_lines
-                    rows = [[l] for l in ocr_lines]
-                    valid_ratio = compute_valid_ratio("\n".join(ocr_lines))
+                ocr_entries = _ocr_image_entries(pix.tobytes("png"))
+                if ocr_entries:
+                    rows = _reconstruct_ocr_rows(ocr_entries)
+                    lines = [" | ".join(r) for r in rows]
+                    valid_ratio = compute_valid_ratio("\n".join(lines))
                     used_ocr = True
+            ocr_err = (
+                _paddle_ocr_error
+                if (valid_ratio < 0.45 and not used_ocr and _paddle_ocr_error)
+                else None
+            )
             pages_out.append(
                 {
                     "pageNumber": idx,
@@ -96,6 +132,7 @@ def _extract_pdf_with_pdfplumber(raw_bytes: bytes) -> tuple[list[dict[str, Any]]
                     "rawRowTexts": [" | ".join(r) for r in rows],
                     "mergedCounts": [1] * len(rows),
                     "validRatio": valid_ratio,
+                    "ocrError": ocr_err,
                 }
             )
     fitz_doc.close()
@@ -171,7 +208,7 @@ def extract_catalog_file(filename: str, raw_bytes: bytes) -> dict[str, Any]:
     suffix = Path(filename).suffix.lower()
     if suffix == ".pdf":
         pages, logo_supplier = _extract_pdf_with_pdfplumber(raw_bytes)
-        return {"pages": pages, "headerSupplierOverride": logo_supplier}
+        return {"pages": pages, "headerSupplierOverride": logo_supplier, "ocrError": _paddle_ocr_error}
     if suffix == ".xls":
         raw_bytes, suffix = _convert_legacy_with_libreoffice(raw_bytes, suffix)
     if suffix == ".doc":
