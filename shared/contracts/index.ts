@@ -112,24 +112,14 @@ export {
 } from './admin';
 
 export {
-  BaselineComparisonDtoSchema,
-  ExtractionEngineKindSchema,
-  ExtractionFlagCodeSchema,
-  ExtractionLabRunResponseSchema,
-  ExtractionMetadataDtoSchema,
-  ExtractionMetricsDtoSchema,
-  LabRowDtoSchema,
   OverrideLabSupplierRequestSchema,
-  PageHealthDtoSchema,
   type BaselineComparisonDto,
-  type ExtractionEngineKind,
   type ExtractionFlagCode,
   type ExtractionLabRunResponse,
   type ExtractionMetadataDto,
   type ExtractionMetricsDto,
   type LabRowDto,
   type LabSnapshotRecord,
-  type OverrideLabSupplierRequest,
   type PageHealthDto,
 } from './extraction-lab';
 

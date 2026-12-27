@@ -16,24 +16,34 @@ export async function extractPdfDocMetadata(pdfBytes: Uint8Array): Promise<PdfDo
   }
 }
 
-export async function extractPdfPageSlice(
-  pdfBytes: Uint8Array,
-  pageNumbers: number[],
-): Promise<Uint8Array> {
-  const srcDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true, updateMetadata: false });
+async function copyPageIndices(srcDoc: PDFDocument, pageNumbers: number[]): Promise<Uint8Array> {
   const total = srcDoc.getPageCount();
-  const indices = pageNumbers
-    .map((n) => n - 1)
-    .filter((idx) => idx >= 0 && idx < total);
+  const indices = pageNumbers.map((n) => n - 1).filter((idx) => idx >= 0 && idx < total);
   if (indices.length === 0) {
     throw new Error('رقم الصفحة المطلوب خارج نطاق ملف PDF');
   }
   const outDoc = await PDFDocument.create();
   const copied = await outDoc.copyPages(srcDoc, indices);
-  for (const page of copied) {
-    outDoc.addPage(page);
-  }
+  for (const page of copied) outDoc.addPage(page);
   return new Uint8Array(await outDoc.save());
+}
+
+export async function createPdfPageSlicer(
+  pdfBytes: Uint8Array,
+): Promise<{ pageCount: number; slicePage: (pageNumber: number) => Promise<Uint8Array> }> {
+  const srcDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true, updateMetadata: false });
+  return {
+    pageCount: srcDoc.getPageCount(),
+    slicePage: (pageNumber: number) => copyPageIndices(srcDoc, [pageNumber]),
+  };
+}
+
+export async function extractPdfPageSlice(
+  pdfBytes: Uint8Array,
+  pageNumbers: number[],
+): Promise<Uint8Array> {
+  const srcDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true, updateMetadata: false });
+  return copyPageIndices(srcDoc, pageNumbers);
 }
 
 export async function cropPdfHeaderFooterPdf(pdfBytes: Uint8Array): Promise<Uint8Array> {

@@ -17,7 +17,9 @@ const EXCLUDED_TOKENS = new Set([
   'H1', 'HD45', 'HD65', 'HD72', 'HD75', 'EF', 'FD', 'FJ', 'GT', 'GL', 'GLS',
   'LX', 'EX', 'SX', 'DX', 'SE', 'LE', 'SR', 'XLE', 'G70', 'G80', 'G90', 'K7',
   '1UZ', '2UZ', '1FZ', '1TR', '2TR', '1GR', '3RZ', '2KD', '1KD', '2L', '3L',
-  '1ZZ', '1ZR', '2ZR', '2VZ', '5VZ', 'AT', 'MT', 'AC', 'DC', 'CVT', 'TURBO',
+  '1ZZ', '1ZR', '2ZR', '2VZ', '5VZ',
+  '4G63', '4G64', '4G13', '4G15', '4G15T', '4G18', '4G32', 'G4GC', 'G4FC', 'D4CB', 'D4BH', '4A202', '4B11', 'L200',
+  'AT', 'MT', 'AC', 'DC', 'CVT', 'TURBO',
   'GAS', 'DSL', 'NO', 'MM', 'CM', 'KG', 'ML', 'OH', 'OK', 'UP', 'IN', 'TO', 'LEFT', 'RIGHT', 'DOWN', 'CHINA', 'ALSAFEER', 'AUTO', 'PLUS', 'TAIWAN', 'KOREA', 'JAPAN', 'GERMANY', 'WHITE', 'BLACK', 'RED', 'BLUE', 'GREEN', 'YELLOW',
 ]);
 
@@ -29,6 +31,7 @@ const SLASH_DIMENSION_RE = /^\d{2,4}\/\d+(?:\.\d+)?$/;
 const RANGE_YEAR_RE = /^(?:19|20)\d{2}[-/](?:19|20)?\d{2}$/;
 const SHORT_YEAR_RANGE_RE = /^(?:[0-3]\d|8\d|9\d)[-/](?:[0-3]\d|8\d|9\d)$/;
 const MODEL_YEAR_RE = /^(?:SM\d|I[1-4]0|H1|HD\d{2})[-/.](?:19|20)?\d{2,4}(?:[-/]\d{2})?$/i;
+const ENGINE_CODE_RE = /^(?:4G\d{2}[A-Z]?|G4[A-Z]{2}|D4[A-Z]{2}|4B1[0-2]|4A202)$/i;
 
 const HYPHEN_OEM_RE = /^(?:[A-Z0-9]{1,6}-){1,3}[A-Z0-9]{2,10}$/i;
 const BELT_OEM_RE = /^[2-9]PK\d{3,4}$/i;
@@ -46,7 +49,7 @@ function stripPunctuation(raw: string): string {
 function isDisqualifiedToken(token: string): boolean {
   const upper = token.toUpperCase();
   if (token.length < 3 || token.length > 20) return true;
-  if (EXCLUDED_TOKENS.has(upper)) return true;
+  if (EXCLUDED_TOKENS.has(upper) || ENGINE_CODE_RE.test(upper)) return true;
   if (YEAR_RE.test(token) || RANGE_YEAR_RE.test(token) || SHORT_YEAR_RANGE_RE.test(token)) return true;
   if (MODEL_YEAR_RE.test(upper)) return true;
   if (DECIMAL_SPEC_RE.test(token)) return true;
@@ -144,7 +147,7 @@ export function extractOemFromText(rawText: string): OemExtractionResult {
   };
 }
 
-const INVALID_OEM_SPEC_RE = /^(?:(?:6|12|24|36|48)V(?:\d{1,4}W?(?:\/\d{1,4}W?)?)?|\d{1,4}W(?:\/\d{1,4}W?)?(?:\d{1,2}V)?|\d{2,4}\/\d{2,4}W|STD|UNIV(?:I|E)RSAL|PORTER|KIA|HYUNDAI|DAEWOO|TOYOTA|NISSAN|MOBIS|GOLD|CTR|GMB|KJC|BTX|HI-?Q|HAN-?AUTO|HANJIN|LEFT|RIGHT|DOWN|UP|L\+R|LH\+RH|DONGIL|ALSAFEER|CHINA|TAIWAN|KOREA)$/i;
+const INVALID_OEM_SPEC_RE = /^(?:(?:6|12|24|36|48)V(?:\d{1,4}W?(?:\/\d{1,4}W?)?)?|\d{1,4}W(?:\/\d{1,4}W?)?(?:\d{1,2}V)?|\d{2,4}\/\d{2,4}W|STD|FR=RR|UNIV(?:I|E)RSAL|PORTER|KIA|HYUNDAI|DAEWOO|TOYOTA|NISSAN|MOBIS|GOLD|CTR|GMB|KJC|BTX|HI-?Q|HAN-?AUTO|HANJIN|LEFT|RIGHT|DOWN|UP|L\+R|LH\+RH|L\/R|R\/L|L\.H|R\.H|DONGIL|ALSAFEER|CHINA|TAIWAN|KOREA)$/i;
 const PUNCT_ONLY_RE = /^[\s+_.,:;/\\\-*()[\]{}"'«»]+$/;
 const ARABIC_WORD_RE = /[\u0600-\u06ff]/;
 

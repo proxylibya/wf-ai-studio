@@ -32,16 +32,8 @@ function useDebouncedQueryCommit(
   }, [searchInput, queryQ, applyQuery]);
 }
 
-export function usePartsSearch() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const paramsText = useSearchParams().toString();
-  const query = useMemo(() => parseSearchQueryFromUrl(new URLSearchParams(paramsText)), [paramsText]);
-  const [draft, setDraft] = useState({ base: query.q, value: query.q });
+function usePartsSearchFetch(paramsText: string) {
   const [state, setState] = useState<SearchFetchState>({ resolvedKey: null, data: null, error: null });
-  const searchInput = draft.base === query.q ? draft.value : query.q;
-  const setSearchInput = useCallback((value: string) => setDraft({ base: query.q, value }), [query.q]);
-
   useEffect(() => {
     const controller = new AbortController();
     const parsed = parseSearchQueryFromUrl(new URLSearchParams(paramsText));
@@ -58,8 +50,20 @@ export function usePartsSearch() {
         if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) return;
         setState({ resolvedKey: paramsText, data: null, error: 'تعذر تحميل نتائج البحث حاليا' });
       });
-    return () => { controller.abort(); };
+    return () => controller.abort();
   }, [paramsText]);
+  return state;
+}
+
+export function usePartsSearch() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const paramsText = useSearchParams().toString();
+  const query = useMemo(() => parseSearchQueryFromUrl(new URLSearchParams(paramsText)), [paramsText]);
+  const [draft, setDraft] = useState({ base: query.q, value: query.q });
+  const state = usePartsSearchFetch(paramsText);
+  const searchInput = draft.base === query.q ? draft.value : query.q;
+  const setSearchInput = useCallback((value: string) => setDraft({ base: query.q, value }), [query.q]);
 
   const applyQuery = useCallback(
     (updater: (prev: PartSearchQuery) => PartSearchQuery) => {

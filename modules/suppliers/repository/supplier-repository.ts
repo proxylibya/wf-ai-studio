@@ -10,6 +10,7 @@ import {
   matchMemorySupplierBySignals,
   memorySuppliers,
   mergeMemorySuppliers,
+  pickSupplierBySignals,
   sortAndPaginateSuppliers,
   upsertMemorySupplier,
   type AdminSupplierRow,
@@ -58,16 +59,7 @@ export class SupplierRepository {
     try {
       const db = getDb();
       const active = (await db.select().from(suppliers).where(isNull(suppliers.mergedIntoId))).map(toSupplierRecord);
-      if (input.headerFingerprint) {
-        const fpMatch = active.find((s) => s.headerFingerprints.includes(input.headerFingerprint ?? ''));
-        if (fpMatch) return { supplier: fpMatch, source: 'header-fingerprint' };
-      }
-      const phones = (input.headerPhones ?? []).filter((p) => p.length >= 9);
-      if (phones.length > 0) {
-        const matches = active.filter((s) => s.phones.some((sp) => phones.includes(sp)));
-        if (matches.length === 1 && matches[0]) return { supplier: matches[0], source: 'phone-match' };
-      }
-      return null;
+      return pickSupplierBySignals(active, input);
     } catch (err: unknown) {
       handleRepositoryFallback(logger, 'suppliers.findByIdentitySignals', err);
       return matchMemorySupplierBySignals(input);

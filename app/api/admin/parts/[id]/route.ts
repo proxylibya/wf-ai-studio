@@ -5,24 +5,18 @@ import { indexCatalog } from '../../../../../modules/search/index';
 import { listActiveSupplierOptions } from '../../../../../modules/suppliers/index';
 import { AdminPartPayloadSchema, type AdminPartPayload } from '../../../../../shared/contracts/index';
 import { createApiError } from '../../../../../shared/errors';
-import { jsonErr, jsonOk, parseJsonBody, validationErrorResponse } from '../../../auth/_helpers';
-import { guardAdminRoute } from '../../_guard';
+import { jsonErr, jsonOk } from '../../../auth/_helpers';
+import { guardAdminPatchWithId } from '../../_guard';
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const auth = await guardAdminRoute(req);
+  const auth = await guardAdminPatchWithId(req, params, AdminPartPayloadSchema, 'يرجى التحقق من حقول القطعة');
   if (!auth.ok) return auth.response;
-  const { id } = await params;
-  const body = await parseJsonBody(req);
-  if (!body) return validationErrorResponse('بيانات الطلب غير صالحة');
-  const parsed = AdminPartPayloadSchema.safeParse(body);
-  if (!parsed.success) {
-    return validationErrorResponse(parsed.error.issues[0]?.message ?? 'يرجى التحقق من حقول القطعة');
-  }
+  const { id, data } = auth;
   const suppliers = await listActiveSupplierOptions();
-  if (!suppliers.some((s) => s.id === parsed.data.supplierId)) {
+  if (!suppliers.some((s) => s.id === data.supplierId)) {
     return jsonErr(createApiError('NOT_FOUND', 'المورد المحدد غير موجود أو مدموج'));
   }
-  const patchWithoutCatalog: AdminPartPayload = { ...parsed.data };
+  const patchWithoutCatalog: AdminPartPayload = { ...data };
   delete patchWithoutCatalog.catalogId;
   const result = await adminUpdatePart(id, patchWithoutCatalog);
   if (!result.ok) return jsonErr(result.error);

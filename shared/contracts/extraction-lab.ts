@@ -1,16 +1,16 @@
 import { z } from 'zod';
 import { METADATA_SOURCES } from '../constants';
 
-export const MetadataSourceSchema = z.enum(METADATA_SOURCES);
+const MetadataSourceSchema = z.enum(METADATA_SOURCES);
 
-export const ExtractionEngineKindSchema = z.enum([
+const ExtractionEngineKindSchema = z.enum([
   'python-pdfplumber-paddleocr',
   'python-docling-paddleocr',
   'ts-v2-geometric',
 ]);
-export type ExtractionEngineKind = z.infer<typeof ExtractionEngineKindSchema>;
+type ExtractionEngineKind = z.infer<typeof ExtractionEngineKindSchema>;
 
-export const ExtractionFlagCodeSchema = z.enum([
+const ExtractionFlagCodeSchema = z.enum([
   'MERGED_MULTILINE',
   'OEM_EXTRACTED_FROM_NAME',
   'MODEL_EXTRACTED_FROM_NAME',
@@ -20,6 +20,7 @@ export const ExtractionFlagCodeSchema = z.enum([
   'INVALID_OEM_SPEC',
   'MISSING_CAR_MODEL',
   'MISSING_PRICE',
+  'ZERO_PRICE_IN_SOURCE',
   'SUSPICIOUS_ZERO_OR_DUMMY_PRICE',
   'PRICE_RATIO_ANOMALY',
   'FOREIGN_CURRENCY',
@@ -30,7 +31,7 @@ export const ExtractionFlagCodeSchema = z.enum([
 ]);
 export type ExtractionFlagCode = z.infer<typeof ExtractionFlagCodeSchema>;
 
-export const LabRowDtoSchema = z.object({
+const LabRowDtoSchema = z.object({
   id: z.string(),
   pageNumber: z.number().int().positive(),
   rowNumber: z.number().int().positive(),
@@ -51,7 +52,7 @@ export const LabRowDtoSchema = z.object({
 });
 export type LabRowDto = z.infer<typeof LabRowDtoSchema>;
 
-export const PageHealthDtoSchema = z.object({
+const PageHealthDtoSchema = z.object({
   pageNumber: z.number().int().positive(),
   rawLineCount: z.number().int().nonnegative(),
   rowCount: z.number().int().nonnegative(),
@@ -63,7 +64,7 @@ export const PageHealthDtoSchema = z.object({
 });
 export type PageHealthDto = z.infer<typeof PageHealthDtoSchema>;
 
-export const ExtractionMetadataDtoSchema = z.object({
+const ExtractionMetadataDtoSchema = z.object({
   rawSupplierName: z.string().nullable(),
   normalizedSupplierName: z.string().nullable(),
   issuedAt: z.string().nullable(),
@@ -79,7 +80,7 @@ export const ExtractionMetadataDtoSchema = z.object({
 });
 export type ExtractionMetadataDto = z.infer<typeof ExtractionMetadataDtoSchema>;
 
-export const ExtractionMetricsDtoSchema = z.object({
+const ExtractionMetricsDtoSchema = z.object({
   totalPages: z.number().int().nonnegative(),
   totalRows: z.number().int().nonnegative(),
   cleanRows: z.number().int().nonnegative(),
@@ -97,7 +98,7 @@ export const ExtractionMetricsDtoSchema = z.object({
 });
 export type ExtractionMetricsDto = z.infer<typeof ExtractionMetricsDtoSchema>;
 
-export const BaselineComparisonDtoSchema = z.object({
+const BaselineComparisonDtoSchema = z.object({
   label: z.string(),
   totalRows: z.number().int(),
   missingItemNumber: z.number().int(),
@@ -108,7 +109,7 @@ export const BaselineComparisonDtoSchema = z.object({
 });
 export type BaselineComparisonDto = z.infer<typeof BaselineComparisonDtoSchema>;
 
-export const ExtractionLabRunResponseSchema = z.object({
+const ExtractionLabRunResponseSchema = z.object({
   runId: z.string(),
   ranAt: z.string(),
   filename: z.string(),
@@ -129,7 +130,7 @@ export const OverrideLabSupplierRequestSchema = z.object({
   supplierName: z.string().trim().min(2).max(160),
   issuedAt: z.string().trim().optional().nullable(),
 });
-export type OverrideLabSupplierRequest = z.infer<typeof OverrideLabSupplierRequestSchema>;
+
 
 export interface LabSnapshotRecord {
   id: string;

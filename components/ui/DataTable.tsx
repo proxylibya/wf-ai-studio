@@ -10,6 +10,10 @@ export interface DataTableColumn<T> {
   label: string;
   sortable?: boolean;
   align?: 'start' | 'center';
+  widthClass?: string;
+  wrap?: boolean;
+  clampLines?: 1 | 2;
+  hideBelowBreakpoint?: 'sm' | 'md' | 'lg' | 'xl';
   render: (row: T) => ReactNode;
 }
 
@@ -18,6 +22,7 @@ export interface DataTableProps<T> {
   rowKey: (row: T) => string;
   columns: DataTableColumn<T>[];
   loading?: boolean;
+  tableLayout?: 'auto' | 'fixed';
   searchQuery?: string;
   onSearchChange?: (value: string) => void;
   searchPlaceholder?: string;
@@ -34,11 +39,20 @@ export interface DataTableProps<T> {
   emptyState: ReactNode;
 }
 
+const HIDE_CLASSES: Record<'sm' | 'md' | 'lg' | 'xl', string> = { sm: 'hidden sm:table-cell', md: 'hidden md:table-cell', lg: 'hidden lg:table-cell', xl: 'hidden xl:table-cell' };
+
+function colClass<T>(col: DataTableColumn<T>, isHeader: boolean): string {
+  const align = col.align === 'center' ? 'text-center' : 'text-start';
+  const bp = col.hideBelowBreakpoint ? HIDE_CLASSES[col.hideBelowBreakpoint] : '';
+  const wrap = isHeader || !col.wrap ? 'whitespace-nowrap' : 'whitespace-normal break-words';
+  return `${col.widthClass ?? ''} ${bp} ${wrap} px-3 py-3 ${align}`.trim();
+}
+
 function SortIcon({ active, dir }: { active: boolean; dir: 'asc' | 'desc' }) {
-  if (!active) return <ArrowUpDown className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />;
+  if (!active) return <ArrowUpDown className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />;
   return dir === 'asc'
-    ? <ArrowUp className="h-3.5 w-3.5 text-[#C23B00] dark:text-[#FF8B00]" aria-hidden="true" />
-    : <ArrowDown className="h-3.5 w-3.5 text-[#C23B00] dark:text-[#FF8B00]" aria-hidden="true" />;
+    ? <ArrowUp className="h-3.5 w-3.5 shrink-0 text-[#C23B00] dark:text-[#FF8B00]" aria-hidden="true" />
+    : <ArrowDown className="h-3.5 w-3.5 shrink-0 text-[#C23B00] dark:text-[#FF8B00]" aria-hidden="true" />;
 }
 
 function TableHead<T>({ columns, sortKey, sortDir, onSortChange }: { columns: DataTableColumn<T>[]; sortKey?: string; sortDir: 'asc' | 'desc'; onSortChange?: (key: string) => void }) {
@@ -48,10 +62,10 @@ function TableHead<T>({ columns, sortKey, sortDir, onSortChange }: { columns: Da
         {columns.map((col) => {
           const canSort = col.sortable !== false && Boolean(onSortChange);
           return (
-            <th key={col.key} scope="col" className={`whitespace-nowrap px-4 py-3 font-semibold ${col.align === 'center' ? 'text-center' : 'text-start'}`}>
+            <th key={col.key} scope="col" className={`${colClass(col, true)} font-semibold`}>
               {canSort ? (
-                <button type="button" onClick={() => onSortChange?.(col.key)} className="inline-flex items-center gap-1.5 hover:text-[#C23B00] dark:hover:text-[#FF8B00]">
-                  <span>{col.label}</span>
+                <button type="button" onClick={() => onSortChange?.(col.key)} className="inline-flex max-w-full items-center gap-1 hover:text-[#C23B00] dark:hover:text-[#FF8B00]">
+                  <span className="truncate">{col.label}</span>
                   <SortIcon active={sortKey === col.key} dir={sortDir} />
                 </button>
               ) : (
@@ -72,7 +86,7 @@ function TableBody<T>({ rows, rowKey, columns, loading }: { rows: T[]; rowKey: (
         {Array.from({ length: 6 }).map((_, idx) => (
           <tr key={`skeleton-${idx}`}>
             {columns.map((col) => (
-              <td key={col.key} className="px-4 py-3.5"><div className="h-4 animate-pulse rounded bg-slate-200 dark:bg-slate-700" /></td>
+              <td key={col.key} className={colClass(col, false)}><div className="h-4 animate-pulse rounded bg-slate-200 dark:bg-slate-700" /></td>
             ))}
           </tr>
         ))}
@@ -84,9 +98,11 @@ function TableBody<T>({ rows, rowKey, columns, loading }: { rows: T[]; rowKey: (
     <tbody className="divide-y divide-slate-200 dark:divide-[#2a3038]">
       {rows.map((row) => (
         <tr key={rowKey(row)} className="hover:bg-slate-50/80 dark:hover:bg-[#22272e]/60">
-          {columns.map((col) => (
-            <td key={col.key} className={`whitespace-nowrap px-4 py-3 ${col.align === 'center' ? 'text-center' : 'text-start'}`}>{col.render(row)}</td>
-          ))}
+          {columns.map((col) => {
+            const content = col.render(row);
+            const clamp = col.clampLines === 2 ? 'line-clamp-2' : col.clampLines === 1 ? 'line-clamp-1' : '';
+            return <td key={col.key} className={colClass(col, false)}>{clamp ? <div className={clamp}>{content}</div> : content}</td>;
+          })}
         </tr>
       ))}
     </tbody>
@@ -94,6 +110,7 @@ function TableBody<T>({ rows, rowKey, columns, loading }: { rows: T[]; rowKey: (
 }
 
 export function DataTable<T>(props: DataTableProps<T>) {
+  const layoutClass = props.tableLayout === 'fixed' ? 'table-auto md:table-fixed' : 'table-auto';
   return (
     <div className="space-y-4">
       {(props.onSearchChange || props.toolbarExtra) ? (
@@ -117,16 +134,12 @@ export function DataTable<T>(props: DataTableProps<T>) {
       {props.aboveTable}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-[#2a3038] dark:bg-[#1b1f24]">
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
+          <table className={`w-full ${layoutClass} border-collapse text-sm`}>
             <TableHead columns={props.columns} sortDir={props.sortDir ?? 'desc'} {...(props.sortKey ? { sortKey: props.sortKey } : {})} {...(props.onSortChange ? { onSortChange: props.onSortChange } : {})} />
             <TableBody rows={props.rows} rowKey={props.rowKey} columns={props.columns} loading={props.loading ?? false} />
           </table>
         </div>
-        {!props.loading && props.rows.length === 0 ? (
-          <div className="border-t border-slate-200 px-4 py-10 text-center dark:border-[#2a3038]">
-            {props.emptyState}
-          </div>
-        ) : null}
+        {!props.loading && props.rows.length === 0 ? <div className="border-t border-slate-200 px-4 py-10 text-center dark:border-[#2a3038]">{props.emptyState}</div> : null}
       </div>
       <DataTablePagination page={props.page} pageSize={props.pageSize} totalCount={props.totalCount} onPageChange={props.onPageChange} onPageSizeChange={props.onPageSizeChange} />
     </div>

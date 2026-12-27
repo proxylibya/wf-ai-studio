@@ -10,7 +10,7 @@ import {
   detectRepeatedBottomFooters,
 } from '../domain/pdf-footer-filter';
 import { extractGeometricTablePage, type ColumnBoundary } from '../domain/pdf-table-geometry';
-import { joinCellTokensRtl, type PositionedToken } from '../domain/rtl-bidi';
+import { type PositionedToken } from '../domain/rtl-bidi';
 import {
   assessPageTextQuality,
   hasGarbledHeaderLines,
@@ -25,7 +25,7 @@ import type {
 } from '../domain/types';
 import { extractHeaderMetadataWithFallback } from './ocr-runner';
 import { extractPdfDocMetadata } from './pdf-cropper';
-import { inspectPdfPageHeaderZone } from './pdf-header-signals';
+import { buildLineBands, inspectPdfPageHeaderZone } from './pdf-header-signals';
 import { runOcrForPendingPages } from './pdf-ocr-batch';
 
 let workerConfigured = false;
@@ -51,32 +51,22 @@ function extractPositionedItems(rawItems: unknown[]): PositionedToken[] {
     if (!entry || typeof entry !== 'object') continue;
     const c = entry as { str?: unknown; transform?: unknown; width?: unknown };
     if (typeof c.str !== 'string' || !Array.isArray(c.transform) || c.str.trim().length === 0) continue;
+    const fontSize = Math.hypot(Number(c.transform[0] ?? 0), Number(c.transform[1] ?? 0));
     out.push({
       str: decodePrintPdfText(c.str),
       x: Number(c.transform[4] ?? 0),
       y: Number(c.transform[5] ?? 0),
       width: typeof c.width === 'number' ? c.width : 0,
+      ...(fontSize > 0 ? { fontSize } : {}),
     });
   }
   return out;
 }
 
-function buildBands(tokens: PositionedToken[], raw: boolean): string[] {
-  const sorted = [...tokens].sort((a, b) => b.y - a.y || a.x - b.x);
-  const bands: PositionedToken[][] = [];
-  for (const tok of sorted) {
-    const last = bands[bands.length - 1];
-    if (last?.[0] && Math.abs(last[0].y - tok.y) <= 4.5) last.push(tok);
-    else bands.push([tok]);
-  }
-  if (raw) return bands.map((b) => [...b].sort((a, b) => a.x - b.x).map((i) => i.str).join(' ').trim()).filter(Boolean);
-  return bands.map((b) => joinCellTokensRtl(b)).filter(Boolean);
-}
-
 function extractBottomFooterLines(tokens: PositionedToken[], pageHeight: number): string[] {
   if (tokens.length === 0) return [];
   const cutoffY = Math.min(pageHeight * 0.1, 72);
-  return buildBands(tokens.filter((t) => t.y <= cutoffY), false);
+  return buildLineBands(tokens.filter((t) => t.y <= cutoffY), false);
 }
 
 function buildPipeDelimitedPage(tokens: PositionedToken[]): { lines: string[]; rows: string[][] } | null {
@@ -146,7 +136,7 @@ async function readPageSnapshots(doc: pdfjs.PDFDocumentProxy): Promise<RawPageSn
       ? await inspectPdfPageHeaderZone(pdfPage, viewport.height)
       : { hasHeaderImage: false, headerFingerprint: null, imageCountInHeader: 0 };
     const footerLines = pageNo <= 2 || pageNo >= doc.numPages - 1 ? extractBottomFooterLines(positioned, viewport.height) : [];
-    const rawLines = pageNo === 1 ? buildBands(positioned, true) : [];
+    const rawLines = pageNo === 1 ? buildLineBands(positioned, true) : [];
     const headerGarbled = pageNo === 1 ? hasGarbledHeaderLines(rawLines) : false;
     const headerPhones = pageNo === 1 ? extractLibyanPhonesFromText([...rawLines.slice(0, 14), ...footerLines].join('\n')) : [];
     snapshots.push({

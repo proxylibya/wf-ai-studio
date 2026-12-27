@@ -125,7 +125,7 @@ const MODEL_ENTRIES: Array<{ canonical: string; regex: RegExp }> = [
   { canonical: 'راف 4', regex: /راف\s*4|\brav\s*4\b/i },
   { canonical: 'سرليون', regex: /سرليون/i },
   { canonical: 'ستارلت', regex: /ستارلت/i },
-  { canonical: 'لانسر', regex: /لانسر|lancer/i },
+  { canonical: 'لانسر', regex: /لانسر|لانسير|lancer/i },
   { canonical: 'باجيرو', regex: /باجيرو/i },
   { canonical: 'كولت', regex: /قولد|كولت/i },
   { canonical: 'كاريزما', regex: /كاريزما/i },

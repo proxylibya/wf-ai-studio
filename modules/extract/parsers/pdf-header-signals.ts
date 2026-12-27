@@ -146,7 +146,7 @@ function toPositionedTokens(rawItems: unknown[]): PositionedToken[] {
   return out;
 }
 
-function buildLineBands(tokens: PositionedToken[], raw: boolean): string[] {
+export function buildLineBands(tokens: PositionedToken[], raw: boolean): string[] {
   const sorted = [...tokens].sort((a, b) => b.y - a.y || a.x - b.x);
   const bands: PositionedToken[][] = [];
   for (const tok of sorted) {

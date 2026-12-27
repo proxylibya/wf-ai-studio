@@ -77,8 +77,11 @@ export const METADATA_SOURCE_LABELS: Record<MetadataSource, string> = {
 export const EXTRACTION_LIMITS = {
   MAX_PAGES: 1000,
   MAX_ROWS: 50_000,
-  MAX_CLOUD_OCR_PAGES: 50,
+  MAX_CLOUD_OCR_PAGES: 200,
   OCR_CONCURRENCY: 2,
+  OCR_BATCH_SIZE: 10,
+  OCR_PER_PAGE_BUDGET_MS: 12_000,
+  MAX_OCR_DEADLINE_MS: 15 * 60_000,
 } as const;
 
 export const LIBYAN_CITIES = [

@@ -24,7 +24,7 @@ export function isMemoryFallbackEnabled(): boolean {
   );
 }
 
-export function extractErrorMeta(err: unknown): { reason: string; code?: string } {
+function extractErrorMeta(err: unknown): { reason: string; code?: string } {
   if (err instanceof Error) {
     const code = 'code' in err && typeof err.code === 'string' ? err.code : undefined;
     return { reason: err.message, ...(code ? { code } : {}) };

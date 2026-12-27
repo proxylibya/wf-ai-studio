@@ -74,20 +74,12 @@ export function hasGarbledPrintPdfEncoding(text: string): boolean {
   return GARBLED_SIG_RE.test(text) || PUA_SIG_RE.test(text);
 }
 
-const GARBLED_OR_PUA_GLOBAL_RE = /[\u01FC-\u021E\u027A-\u02BD\u0612-\u0617\u097B-\u097D\uF220-\uF2FF]/g;
-
-export function getGarbledOrPuaRatio(text: string): number {
-  const nonWs = text.replace(/\s+/g, '');
-  if (!nonWs.length) return 0;
-  const matches = nonWs.match(GARBLED_OR_PUA_GLOBAL_RE);
-  return matches ? matches.length / nonWs.length : 0;
-}
-
 function decodePuaText(input: string): string {
   if (!PUA_SIG_RE.test(input)) return input;
   return input.replace(/[\uF220-\uF2FF]+/g, (segment) => {
-    const mapped = [...segment].map((ch) => PUA_ARABIC_MAP[ch] ?? ch);
-    return mapped.reverse().join('');
+    const chars = [...segment];
+    if (!chars.every((ch) => ch in PUA_ARABIC_MAP)) return segment;
+    return chars.map((ch) => PUA_ARABIC_MAP[ch] ?? ch).reverse().join('');
   });
 }
 

@@ -6,6 +6,7 @@ import { handleRepositoryFallback } from '../../../shared/db-fallback';
 import { createLogger } from '../../../shared/logger';
 import { MANUAL_CATALOG_HASH, getMemoryCatalogsMap, type CatalogRecord } from './catalog-memory-store';
 import { softDeleteCatalogRow, toCatalogRecord } from './catalog-repository';
+import { buildCatalogCompletionPatch } from './task-repository';
 
 const logger = createLogger('catalog-admin-repository');
 
@@ -60,30 +61,10 @@ export class CatalogAdminRepository {
 
   async updateAfterReprocess(
     id: string,
-    meta: {
-      supplierId: string | null;
-      issuedAt: Date | null;
-      firstPageMetadataIncomplete: boolean;
-      headerFingerprint?: string | null;
-      headerPhones?: string[];
-      supplierSource?: CatalogRecord['supplierSource'];
-      issuedAtSource?: CatalogRecord['issuedAtSource'];
-      supplierWarning?: string | null;
-    },
+    meta: Parameters<typeof buildCatalogCompletionPatch>[0],
   ): Promise<CatalogRecord | null> {
     const now = new Date();
-    const patch = {
-      status: 'completed' as const,
-      supplierId: meta.supplierId,
-      issuedAt: meta.issuedAt,
-      firstPageMetadataIncomplete: meta.firstPageMetadataIncomplete,
-      ...(meta.headerFingerprint !== undefined ? { headerFingerprint: meta.headerFingerprint } : {}),
-      ...(meta.headerPhones !== undefined ? { headerPhones: meta.headerPhones } : {}),
-      ...(meta.supplierSource !== undefined ? { supplierSource: meta.supplierSource } : {}),
-      ...(meta.issuedAtSource !== undefined ? { issuedAtSource: meta.issuedAtSource } : {}),
-      ...(meta.supplierWarning !== undefined ? { supplierWarning: meta.supplierWarning } : {}),
-      processingError: null,
-    };
+    const patch = buildCatalogCompletionPatch(meta);
     try {
       const db = getDb();
       const rows = await db

@@ -58,10 +58,10 @@ function clearMemoryState(): void {
   globalThis.__wafarObjectStorage?.clear();
 }
 
-describe('Golden 20-PDF Stage 1 metadata & date invariants', () => {
-  it('extracts a valid issuedAt date on all 20 real sample PDFs without crashing', async () => {
+describe('Golden 19-PDF Stage 1 metadata & date invariants', () => {
+  it('extracts a valid issuedAt date on all 19 real sample PDFs without crashing', async () => {
     const files = listRealSamplePdfs();
-    expect(files.length).toBeGreaterThanOrEqual(20);
+    expect(files.length).toBe(19);
     for (const file of files) {
       const signals = await inspectPdfHeaderSignals(loadPdfBytes(file));
       const meta = buildMetaFromSignals(file, signals);

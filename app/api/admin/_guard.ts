@@ -6,7 +6,7 @@ import {
   type AdminListQuery,
   type AdminUserItemDto,
 } from '../../../shared/contracts/index';
-import { jsonErr, jsonOk } from '../auth/_helpers';
+import { jsonErr, jsonOk, validationErrorResponse } from '../auth/_helpers';
 
 export type AdminRouteAuth =
   | { ok: true; admin: UserAccessRecord }
@@ -18,6 +18,32 @@ export async function guardAdminRoute(req: NextRequest): Promise<AdminRouteAuth>
     return { ok: false, response: jsonErr(guard.error) };
   }
   return { ok: true, admin: guard.user };
+}
+
+export async function guardAdminWithId(
+  req: NextRequest,
+  params: Promise<{ id: string }>,
+): Promise<{ ok: true; admin: UserAccessRecord; id: string } | { ok: false; response: NextResponse }> {
+  const auth = await guardAdminRoute(req);
+  if (!auth.ok) return auth;
+  const { id } = await params;
+  return { ok: true, admin: auth.admin, id };
+}
+
+export async function guardAdminPatchWithId<T>(
+  req: NextRequest,
+  params: Promise<{ id: string }>,
+  schema: { safeParse: (input: unknown) => { success: true; data: T } | { success: false; error: { issues: Array<{ message?: string }> } } },
+  invalidMessage: string,
+): Promise<{ ok: true; admin: UserAccessRecord; id: string; data: T } | { ok: false; response: NextResponse }> {
+  const auth = await guardAdminWithId(req, params);
+  if (!auth.ok) return auth;
+  const rawBody: unknown = await req.json().catch(() => null);
+  const parsed = schema.safeParse(rawBody);
+  if (!parsed.success) {
+    return { ok: false, response: validationErrorResponse(parsed.error.issues[0]?.message ?? invalidMessage) };
+  }
+  return { ok: true, admin: auth.admin, id: auth.id, data: parsed.data };
 }
 
 export function parseAdminListQuery(req: NextRequest): AdminListQuery {

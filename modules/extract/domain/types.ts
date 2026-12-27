@@ -4,6 +4,7 @@ import type { CatalogFileTypeDto } from '../../../shared/contracts/index';
 export type OcrRunner = (input: {
   pageNumber: number;
   pdfBytes: Uint8Array;
+  preSlicedPdfBytes?: Uint8Array | undefined;
   imageBytesList: Uint8Array[];
 }) => Promise<string>;
 

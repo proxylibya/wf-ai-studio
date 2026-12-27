@@ -57,11 +57,10 @@ export function upsertMemorySupplier(name: string): SupplierRecord {
   return created;
 }
 
-export function matchMemorySupplierBySignals(input: {
-  headerFingerprint?: string | null | undefined;
-  headerPhones?: string[] | undefined;
-}): { supplier: SupplierRecord; source: 'header-fingerprint' | 'phone-match' } | null {
-  const active = [...memorySuppliers.values()].filter((s) => s.mergedIntoId === null);
+export function pickSupplierBySignals(
+  active: SupplierRecord[],
+  input: { headerFingerprint?: string | null | undefined; headerPhones?: string[] | undefined },
+): { supplier: SupplierRecord; source: 'header-fingerprint' | 'phone-match' } | null {
   if (input.headerFingerprint) {
     const fpMatch = active.find((s) => s.headerFingerprints.includes(input.headerFingerprint ?? ''));
     if (fpMatch) return { supplier: fpMatch, source: 'header-fingerprint' };
@@ -74,6 +73,14 @@ export function matchMemorySupplierBySignals(input: {
     }
   }
   return null;
+}
+
+export function matchMemorySupplierBySignals(input: {
+  headerFingerprint?: string | null | undefined;
+  headerPhones?: string[] | undefined;
+}): { supplier: SupplierRecord; source: 'header-fingerprint' | 'phone-match' } | null {
+  const active = [...memorySuppliers.values()].filter((s) => s.mergedIntoId === null);
+  return pickSupplierBySignals(active, input);
 }
 
 export function linkMemorySupplierSignals(

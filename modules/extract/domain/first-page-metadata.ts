@@ -10,21 +10,22 @@ import {
   validateSupplierCandidate,
 } from './metadata-layers';
 import { normalizeDigitsAndSpaces } from './text-quality';
-import type { FirstPageMetadata, PdfDocumentMetadata, RawExtractedPage } from './types';
+import type { ExtractedCatalogData, FirstPageMetadata, RawExtractedPage } from './types';
 
-export interface ExtractMetadataOptions {
-  filename?: string | undefined;
-  pdfInfo?: PdfDocumentMetadata | null | undefined;
-  headerSupplierOverride?: string | null | undefined;
-  headerIssuedAtOverride?: string | null | undefined;
-  headerMetadataConfidence?: number | undefined;
-  headerFingerprint?: string | null | undefined;
-  headerPhones?: string[] | undefined;
-  headerGarbled?: boolean | undefined;
-  hasHeaderImage?: boolean | undefined;
-  matchedSupplierName?: string | null | undefined;
-  matchedSupplierSource?: 'header-fingerprint' | 'phone-match' | null | undefined;
-}
+export type ExtractMetadataOptions = Pick<
+  ExtractedCatalogData,
+  | 'filename'
+  | 'pdfInfo'
+  | 'headerSupplierOverride'
+  | 'headerIssuedAtOverride'
+  | 'headerMetadataConfidence'
+  | 'headerFingerprint'
+  | 'headerPhones'
+  | 'headerGarbled'
+  | 'hasHeaderImage'
+  | 'matchedSupplierName'
+  | 'matchedSupplierSource'
+>;
 
 interface ResolvedSupplier {
   name: string | null;
@@ -66,7 +67,8 @@ function collectPreHeaderLines(firstPage: RawExtractedPage): {
 
 function pickLayer1Supplier(lines: string[]): ResolvedSupplier {
   const candidates = lines.slice(0, 10).map(normalizeDigitsAndSpaces).filter((l) => l.length >= 3);
-  const explicit = candidates.find((l) => /^(?:المور[دّ]|الشركة\s*الموردة|شركة|مؤسسة|مكتب|معرض|توكيل)/.test(l));
+  const explicitRe = /^(?:المور[دّ]|الشركة\s*الموردة|شركة|مؤسسة|مكتب|معرض|توكيل|محل(?:ات)?|ابوكتيف|مركز|مجموعة|دار)\b/;
+  const explicit = candidates.find((l) => explicitRe.test(l));
   if (explicit) {
     const checked = validateSupplierCandidate(explicit);
     if (checked.valid) {
@@ -74,12 +76,19 @@ function pickLayer1Supplier(lines: string[]): ResolvedSupplier {
     }
   }
   let rejectedTitleCandidate: string | null = null;
+  let firstLatinFallback: string | null = null;
   for (const line of candidates) {
     const checked = validateSupplierCandidate(line);
     if (checked.rejectedTitle) rejectedTitleCandidate = rejectedTitleCandidate ?? checked.rejectedTitle;
     if (checked.valid) {
-      return { name: checked.valid, confidence: 0.76, source: 'first-page-text', rejectedTitleCandidate };
+      if (/[\u0600-\u06ff]{3,}/.test(checked.valid)) {
+        return { name: checked.valid, confidence: 0.82, source: 'first-page-text', rejectedTitleCandidate };
+      }
+      firstLatinFallback = firstLatinFallback ?? checked.valid;
     }
+  }
+  if (firstLatinFallback) {
+    return { name: firstLatinFallback, confidence: 0.7, source: 'first-page-text', rejectedTitleCandidate };
   }
   return { name: null, confidence: 0, source: null, rejectedTitleCandidate };
 }

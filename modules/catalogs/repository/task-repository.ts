@@ -29,6 +29,21 @@ export interface ExtractionCompletionMeta {
   supplierWarning?: string | null;
 }
 
+export function buildCatalogCompletionPatch(meta: ExtractionCompletionMeta) {
+  return {
+    status: 'completed' as const,
+    supplierId: meta.supplierId,
+    issuedAt: meta.issuedAt,
+    firstPageMetadataIncomplete: meta.firstPageMetadataIncomplete,
+    ...(meta.headerFingerprint !== undefined ? { headerFingerprint: meta.headerFingerprint } : {}),
+    ...(meta.headerPhones !== undefined ? { headerPhones: meta.headerPhones } : {}),
+    ...(meta.supplierSource !== undefined ? { supplierSource: meta.supplierSource } : {}),
+    ...(meta.issuedAtSource !== undefined ? { issuedAtSource: meta.issuedAtSource } : {}),
+    ...(meta.supplierWarning !== undefined ? { supplierWarning: meta.supplierWarning } : {}),
+    processingError: null,
+  };
+}
+
 export class ProcessingTaskRepository {
   async hasActiveTask(catalogId: string): Promise<boolean> {
     try {
@@ -165,19 +180,7 @@ export class ProcessingTaskRepository {
           .where(eq(processingTasks.id, taskId));
         await tx
           .update(catalogs)
-          .set({
-            status: 'completed',
-            supplierId: meta.supplierId,
-            issuedAt: meta.issuedAt,
-            firstPageMetadataIncomplete: meta.firstPageMetadataIncomplete,
-            ...(meta.headerFingerprint !== undefined ? { headerFingerprint: meta.headerFingerprint } : {}),
-            ...(meta.headerPhones !== undefined ? { headerPhones: meta.headerPhones } : {}),
-            ...(meta.supplierSource !== undefined ? { supplierSource: meta.supplierSource } : {}),
-            ...(meta.issuedAtSource !== undefined ? { issuedAtSource: meta.issuedAtSource } : {}),
-            ...(meta.supplierWarning !== undefined ? { supplierWarning: meta.supplierWarning } : {}),
-            processingError: null,
-            updatedAt: now,
-          })
+          .set({ ...buildCatalogCompletionPatch(meta), updatedAt: now })
           .where(and(eq(catalogs.id, catalogId), isNull(catalogs.deletedAt)));
       });
     } catch (err: unknown) {

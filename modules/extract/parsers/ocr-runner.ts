@@ -60,7 +60,7 @@ async function runTesseractOnImage(imagePath: string, ocrLang: string): Promise<
   return stdout;
 }
 
-export const runLocalTesseractOcr: OcrRunner = async ({ pageNumber, pdfBytes, imageBytesList }) => {
+const runLocalTesseractOcr: OcrRunner = async ({ pageNumber, pdfBytes, imageBytesList }) => {
   const workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'wafar-ocr-'));
   const pdfPath = path.join(workDir, 'page.pdf');
   const outPrefix = path.join(workDir, 'rendered');
@@ -94,8 +94,8 @@ export const runLocalTesseractOcr: OcrRunner = async ({ pageNumber, pdfBytes, im
   }
 };
 
-export const runHybridOcr: OcrRunner = async ({ pageNumber, pdfBytes, imageBytesList }) => {
-  const singlePagePdf = await extractPdfPageSlice(pdfBytes, [pageNumber]);
+export const runHybridOcr: OcrRunner = async ({ pageNumber, pdfBytes, preSlicedPdfBytes, imageBytesList }) => {
+  const singlePagePdf = preSlicedPdfBytes ?? (await extractPdfPageSlice(pdfBytes, [pageNumber]));
   const localAvailable = await hasLocalTesseractBinary();
   if (!localAvailable) {
     if (!isGeminiVisionConfigured()) {

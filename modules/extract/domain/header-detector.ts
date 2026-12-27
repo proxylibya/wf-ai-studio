@@ -41,6 +41,7 @@ const EXACT_RULES: Array<{ bucket: TargetBucket; patterns: RegExp[] }> = [
       /رقم\s*الاصل/,
       /رقم\s*اصل/,
       /الرقم\s*المرجعي/,
+      /الرقم\s*القطعه/,
       /رقم\s*القطعه/,
       /رمز\s*القطعه/,
       /كود\s*القطعه/,
@@ -138,7 +139,7 @@ export function classifyHeaderCell(rawCell: string): TargetBucket | null {
   return null;
 }
 
-export function buildBindingsFromLabels(labels: string[]): { bindings: ColumnBinding[]; matchedCount: number; hasNameOrItem: boolean } {
+function buildBindingsFromLabels(labels: string[]): { bindings: ColumnBinding[]; matchedCount: number; hasNameOrItem: boolean } {
   const bindings: ColumnBinding[] = [];
   let matchedCount = 0;
   for (let c = 0; c < labels.length; c += 1) {
@@ -184,7 +185,7 @@ export function detectHeaderInRows(rows: string[][]): HeaderMatch | null {
 const MIDDLE_OEM_SAMPLE_RE = /[A-Za-z0-9][A-Za-z0-9.*+/\-()]{2,}/;
 const MIDDLE_ARABIC_RE = /[\u0600-\u06ff]/;
 const MIDDLE_BRAND_ORIGIN_RE =
-  /^(?:HI-?Q|ALSAFEER|كوري|كورية|تايوان|تايواني|صيني|صينية|اصلي|مستعمل|MOBIS|OEM|MIC|TAIWAN|KOREA|CHINA|JAPAN|AUTO\s*PLUS|HANJIN|DONGIL|DONG\s*NAM|HSC|BTX|DL|AA|NPR|KFM|GM|CTR|GMB|SKF|VALEO|ISUMO|SOFTER|AHDM|PUMOR)$/i;
+  /^(?:HI-?Q|ALSAFEER|كوري|كورية|تايوان|تايواني|صيني|صينية|اصلي|مستعمل|MOBIS|OEM|MIC|TAIWAN|KOREA|CHINA|JAPAN|AUTO\s*PLUS|AUTO-?Q|HANJIN|HAN[- ]?AUTO|DONGIL|DONG\s*NAM|HSC|BTX|DL|AA|NPR|KFM|GM|CTR|GMB|SKF|VALEO|KYB|BOSCH|DENSO|ZF|PHC|SGG|LSODS|MZ|MJ|LS|TODO|GT|JINBO|ISUMO|SOFTER|AHDM|KANG|KORS|TAW|Z-?PRO|KTF|ROYALINK|NOVOFLO|USK|PUMOR)$/i;
 const MIDDLE_SHORT_LATIN_RE = /^[A-Za-z][A-Za-z0-9\s/-]{1,14}$/;
 
 function classifyBlankMiddleSamples(samples: string[]): 'originalNumber' | 'type' | null {

@@ -38,23 +38,23 @@ function buildColumns(
   busyPartId: string | null,
   onToggleCart: (partId: string, currentlyBookmarked: boolean) => void,
 ): DataTableColumn<PartRow>[] {
+  const isM = viewer === 'merchant';
   const cols: DataTableColumn<PartRow>[] = [
-    { key: 'itemNumber', label: 'رقم الصنف', render: (r) => <span className="font-mono-digits font-medium" dir="ltr">{r.itemNumber || '—'}</span> },
-    { key: 'itemName', label: 'اسم الصنف', render: (r) => <BidiCodeText text={r.itemName} className="font-medium text-slate-900 dark:text-slate-100" /> },
-    { key: 'carModel', label: 'موديل السيارة', render: (r) => <BidiCodeText text={r.carModel ?? '—'} className="text-slate-600 dark:text-slate-300" /> },
-    { key: 'originalNumber', label: 'الرقم الأصلي', render: (r) => <span className="font-mono-digits text-slate-700 dark:text-slate-300" dir="ltr">{r.originalNumber || '—'}</span> },
-    { key: 'type', label: 'النوع', sortable: false, render: (r) => <BidiCodeText text={r.type || '—'} className="text-slate-600 dark:text-slate-300" /> },
+    { key: 'itemNumber', label: 'رقم الصنف', widthClass: isM ? 'md:w-[11%]' : 'md:w-[12%]', render: (r) => <span className="font-mono-digits block truncate font-medium" title={r.itemNumber || undefined} dir="ltr">{r.itemNumber || '—'}</span> },
+    { key: 'itemName', label: 'اسم الصنف', widthClass: isM ? 'md:w-[23%]' : 'md:w-[28%]', wrap: true, clampLines: 2, render: (r) => <span title={r.itemName}><BidiCodeText text={r.itemName} className="font-medium text-slate-900 dark:text-slate-100" /></span> },
+    { key: 'carModel', label: 'موديل السيارة', widthClass: isM ? 'md:w-[13%]' : 'md:w-[14%]', wrap: true, clampLines: 1, hideBelowBreakpoint: 'md', render: (r) => <span title={r.carModel ?? undefined}><BidiCodeText text={r.carModel ?? '—'} className="text-slate-600 dark:text-slate-300" /></span> },
+    { key: 'originalNumber', label: 'الرقم الأصلي', widthClass: isM ? 'md:w-[13%]' : 'md:w-[14%]', hideBelowBreakpoint: 'sm', render: (r) => <span className="font-mono-digits block truncate text-slate-700 dark:text-slate-300" title={r.originalNumber || undefined} dir="ltr">{r.originalNumber || '—'}</span> },
+    { key: 'type', label: 'النوع', sortable: false, widthClass: isM ? 'md:w-[8%]' : 'md:w-[9%]', wrap: true, clampLines: 1, hideBelowBreakpoint: 'lg', render: (r) => <span title={r.type || undefined}><BidiCodeText text={r.type || '—'} className="text-slate-600 dark:text-slate-300" /></span> },
   ];
-  if (viewer === 'merchant') {
+  if (isM) {
     cols.push({
-      key: 'pricePrimary',
-      label: 'السعر (د.ل)',
+      key: 'pricePrimary', label: 'السعر (د.ل)', widthClass: 'md:w-[12%]',
       render: (r) => (isMerchantRow(r) ? <PriceCell pricePrimary={r.pricePrimary} priceSecondaryAmount={r.priceSecondaryAmount} priceSecondaryLabel={r.priceSecondaryLabel} /> : null),
     });
   }
   cols.push(
-    { key: 'supplierName', label: 'اسم شركة الموردة', render: (r) => <span className="text-slate-700 dark:text-slate-300">{r.supplierName}</span> },
-    { key: 'cart', label: '', sortable: false, align: 'center', render: (r) => <CartButton viewer={viewer} partName={r.itemName} bookmarked={viewer === 'merchant' && bookmarkedIds.has(r.id)} busy={busyPartId === r.id} onSelect={() => onToggleCart(r.id, viewer === 'merchant' && bookmarkedIds.has(r.id))} /> },
+    { key: 'supplierName', label: 'اسم شركة الموردة', widthClass: isM ? 'md:w-[15%]' : 'md:w-[18%]', render: (r) => <span title={r.supplierName} className="block truncate text-slate-700 dark:text-slate-300">{r.supplierName}</span> },
+    { key: 'cart', label: '', sortable: false, align: 'center', widthClass: 'md:w-[5%]', render: (r) => <CartButton viewer={viewer} partName={r.itemName} bookmarked={isM && bookmarkedIds.has(r.id)} busy={busyPartId === r.id} onSelect={() => onToggleCart(r.id, isM && bookmarkedIds.has(r.id))} /> },
   );
   return cols;
 }
@@ -128,6 +128,7 @@ export function PartsSearchTable({ query, searchInput, onSearchInputChange, data
       rowKey={(row) => row.id}
       columns={buildColumns(viewer, bookmarkedIds, busyPartId, onToggleCart)}
       loading={loading || refetching}
+      tableLayout="fixed"
       searchQuery={searchInput}
       onSearchChange={onSearchInputChange}
       searchPlaceholder="ابحث باسم الصنف أو رقمه أو الرقم الأصلي"

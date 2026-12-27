@@ -64,11 +64,12 @@ describe('P1 generic table unification across templates B, C & family classifier
     expect(rows[0]?.carModel).toContain('i10');
   }, 30_000);
 
-  it('merges 2-line رقم/الصنف headers and extracts embedded 4-col OEMs without false years (0b95916c.pdf)', async () => {
+  it('merges 2-line رقم/الصنف headers and extracts embedded 4-col OEMs without false years or engine codes (0b95916c.pdf)', async () => {
     const rows = await extractDisentangled('___________________________________0b95916c.pdf');
     expect(rows.length).toBeGreaterThanOrEqual(210);
     expect(rows.filter((r) => !r.itemNumber).length).toBe(0);
-    expect(rows.filter((r) => r.originalNumber.length > 0).length).toBeGreaterThanOrEqual(110);
+    expect(rows.filter((r) => r.originalNumber.length > 0).length).toBeGreaterThanOrEqual(95);
+    expect(rows.filter((r) => /^(?:4G\d{2}[A-Z]?|G4[A-Z]{2}|D4[A-Z]{2}|4B1[0-2]|4A202|L200)$/i.test(r.originalNumber)).length).toBe(0);
     expect(rows[0]?.itemNumber).toBe('6544');
     expect(rows[0]?.originalNumber).toBe('D-1173');
     expect(rows[2]?.originalNumber).toBe('');
